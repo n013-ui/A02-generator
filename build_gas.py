@@ -35,7 +35,7 @@ page = page.replace(old, loader + '\n<script>\n' + core + '\n</script>')
 // 學生資料只在使用者的瀏覽器中處理；伺服器端只負責提供網頁與字型。
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('index')
-    .setTitle('A02 確認單產生器')
+    .setTitle('A02／A14 確認單產生器')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }

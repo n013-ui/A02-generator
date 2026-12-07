@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A02 確認單產生器</title>
+<title>A02／A14 確認單產生器</title>
 <style>
 /* VOICE: 註冊組的辦公工具，冷靜、精確、可信賴
    IDEA: 一張放在桌上的 A02 紙本確認單，旁邊是檢核清單
@@ -78,8 +78,8 @@ footer{font-size:13px;color:var(--mute)}
 </head>
 <body>
 <header class="band">
-  <h1>A02 學生基本資料暨比序積分確認單產生器</h1>
-  <p class="lede">匯入「學生資料匯入格式」Excel，自動檢核欄位、依 116 學年度桃連區積分對照表計算，產生可直接列印的 A02 PDF，或可修改的 Word 檔（遇到罕用字、造字時使用）。所有資料只在你的瀏覽器裡處理，不會上傳到任何地方。</p>
+  <h1>A02／A14 積分確認單產生器</h1>
+  <p class="lede">匯入「學生資料匯入格式」Excel，自動檢核欄位、依 116 學年度桃連區積分對照表計算，產生可直接列印的 A02 或 A14 PDF，或可修改的 Word 檔（遇到罕用字、造字時使用）。所有資料只在你的瀏覽器裡處理，不會上傳到任何地方。</p>
 </header>
 
 <main class="band wrap">
@@ -91,6 +91,10 @@ footer{font-size:13px;color:var(--mute)}
         <label class="f">表頭附註<input id="suffix" value="試模擬"></label>
       </div>
       <label class="f" style="margin-top:10px">學校名稱（印在「學校」與畢業學校代碼後）<input id="school" placeholder="例：市立南崁國中"></label>
+      <div class="fmt" role="radiogroup" aria-label="表單">
+        <label class="chk"><input type="radio" name="form" value="A02" checked>A02 學生基本資料暨比序積分確認單</label>
+        <label class="chk"><input type="radio" name="form" value="A14">A14 多元學習表現項目積分確認表</label>
+      </div>
     </div>
 
     <div class="card">
@@ -276,11 +280,14 @@ function svgOf(ops) {
   const out = ops.map(o => {
     if (o.t === 'line') return `<line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="#000" stroke-width="${o.w}"/>`;
     if (o.t === 'box') return `<rect x="${o.x}" y="${o.y}" width="${o.z}" height="${o.z}" fill="${o.on ? '#000' : '#fff'}" stroke="#000" stroke-width=".7"/>`;
-    return `<text x="${o.x}" y="${o.y}" font-size="${o.sz}" text-anchor="${o.al === 'c' ? 'middle' : o.al === 'r' ? 'end' : 'start'}">${esc(o.s)}</text>`;
+    return `<text x="${o.x}" y="${o.y}" font-size="${o.sz}"${o.c === 'red' ? ' fill="#d00"' : ''} text-anchor="${o.al === 'c' ? 'middle' : o.al === 'r' ? 'end' : 'start'}">${esc(o.s)}</text>`;
   }).join('');
   return `<svg viewBox="0 0 595.28 841.89" xmlns="http://www.w3.org/2000/svg" font-family="A02Font,'Noto Sans TC',sans-serif" fill="#000"><rect width="100%" height="100%" fill="#fff"/>${out}</svg>`;
 }
 const blank = () => A02.normalize([], {}, 0);
+const form = () => document.querySelector('input[name=form]:checked').value;
+const draw = (r, o, op) => form() === 'A14' ? A02.layoutA14(r, o, op) : A02.layout(r, o, op);
+document.querySelectorAll('input[name=form]').forEach(el => el.addEventListener('change', () => show(cur)));
 function show(i) {
   cur = i;
   const r = view[i];
@@ -288,12 +295,12 @@ function show(i) {
   const sel = $('tb').children[i]; if (sel && sel.scrollIntoViewIfNeeded) sel.scrollIntoViewIfNeeded(false);
   if (!r) {
     const b = blank(); b.err = []; Object.assign(b, { birth: '', cls: '', seat: '', sex: '', gstat: '', gyear: '' });
-    $('paper').innerHTML = svgOf(A02.layout(b, A02.score(b), opts()));
+    $('paper').innerHTML = svgOf(draw(b, A02.score(b), opts()));
     $('who').textContent = rows.length ? '沒有符合條件的學生' : '空白預覽（尚未匯入）'; $('msgs').innerHTML = ''; return;
   }
   $('who').textContent = `${i + 1} / ${view.length}　${r.cls} 班 ${r.seat} 號　${r.name}${isDemo ? '（示範資料）' : ''}`;
   $('msgs').innerHTML = [...r.err.map(x => `<li><span class="tagE">錯誤</span>${esc(x.m)}</li>`), ...r.warnings.map(x => `<li><span class="tagW">提醒</span>${esc(x.m)}</li>`)].join('');
-  $('paper').innerHTML = svgOf(A02.layout(r, r.sc, opts()));
+  $('paper').innerHTML = svgOf(draw(r, r.sc, opts()));
 }
 
 // ---------- PDF ----------
@@ -305,20 +312,20 @@ async function makePdf(list, name) {
   const step = t => $('progTxt').textContent = t;
   try {
     step('載入字型中…'); await fontP;
-    const { PDFDocument, rgb } = PDFLib, K = rgb(0, 0, 0), H = 841.89;
+    const { PDFDocument, rgb } = PDFLib, K = rgb(0, 0, 0), RED = rgb(0.85, 0, 0), H = 841.89;
     const doc = await PDFDocument.create(); doc.registerFontkit(fontkit);
     const font = await doc.embedFont(fontBytes, { subset: true });
 
     const o = opts();
-    doc.setTitle(`${o.year}學年度 A02 確認單`); doc.setCreator('A02 確認單產生器');
+    doc.setTitle(`${o.year}學年度 ${form()} 確認單`); doc.setCreator('A02 確認單產生器');
     for (let k = 0; k < list.length; k++) {
       const page = doc.addPage([595.28, H]);
-      for (const op of A02.layout(list[k], list[k].sc, o)) {
+      for (const op of draw(list[k], list[k].sc, o)) {
         if (op.t === 'line') page.drawLine({ start: { x: op.x1, y: H - op.y1 }, end: { x: op.x2, y: H - op.y2 }, thickness: op.w, color: K });
         else if (op.t === 'box') page.drawRectangle({ x: op.x, y: H - op.y - op.z, width: op.z, height: op.z, borderWidth: .7, borderColor: K, color: op.on ? K : undefined });
         else if (op.s) {
           const w = font.widthOfTextAtSize(op.s, op.sz);
-          page.drawText(op.s, { x: op.al === 'c' ? op.x - w / 2 : op.al === 'r' ? op.x - w : op.x, y: H - op.y, size: op.sz, font, color: K });
+          page.drawText(op.s, { x: op.al === 'c' ? op.x - w / 2 : op.al === 'r' ? op.x - w : op.x, y: H - op.y, size: op.sz, font, color: op.c === 'red' ? RED : K });
         }
       }
       if (k % 15 === 0) { fill.style.width = (k / list.length * 90) + '%'; step(`排版中 ${k + 1} / ${list.length}`); await new Promise(r => setTimeout(r, 0)); }
@@ -332,6 +339,7 @@ async function makePdf(list, name) {
 }
 // ---------- Word ----------
 async function makeDocx(list, name) {
+  if (form() === 'A14') { toast('A14 目前只提供 PDF'); return; }
   if ($('skipErr').checked) list = list.filter(r => !r.err.length);
   if (!list.length) { toast('沒有可產生的學生'); return; }
   const step = t => $('progTxt').textContent = t;
@@ -344,7 +352,7 @@ async function makeDocx(list, name) {
     await saveFile(name, blob);
   } catch (e) { step('產生失敗：' + (e && e.message || e)); }
 }
-const tag = () => `${opts().year}_A02`;
+const tag = () => `${opts().year}_${form()}`;
 const make = (list, base) => { const f = document.querySelector('input[name=fmt]:checked').value; return f === 'docx' ? makeDocx(list, base + '.docx') : makePdf(list, base + '.pdf'); };
 $('pdfAll').onclick = () => make(rows, `${tag()}_全部`);
 $('pdfCls').onclick = () => { const c = $('cls').value; make(c ? rows.filter(r => r.cls === c) : view, `${tag()}_${c ? c + '班' : '篩選結果'}`); };

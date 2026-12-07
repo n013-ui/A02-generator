@@ -295,6 +295,118 @@
     return ops;
   }
 
+  // ---------- A14 多元學習表現項目積分確認表（依校內樣張）----------
+  function layoutA14(r, o, opt) {
+    const ops = [];
+    const line = (x1, y1, x2, y2) => ops.push({ t: 'line', x1, y1, x2, y2, w: 0.7 });
+    const text = (x, y, s, sz, al, c) => ops.push({ t: 'text', x, y, s: String(s), sz: sz || 10, al: al || 'l', c });
+    const box = (x, y, on) => ops.push({ t: 'box', x, y: y - 7.2, z: 7.5, on: !!on });
+    const hl = (y, a, b) => line(a, y, b, y), vl = (x, a, b) => line(x, a, x, b);
+    // 置中多行文字
+    const mid = (x0, x1, y0, y1, lines, sz, al) => {
+      lines = Array.isArray(lines) ? lines : [lines]; sz = sz || 10;
+      const step = sz + 3.4, top = (y0 + y1) / 2 - (lines.length - 1) * step / 2 + sz * 0.36;
+      lines.forEach((t, j) => text(al === 'l' ? x0 + 4 : (x0 + x1) / 2, top + j * step, t, sz, al === 'l' ? 'l' : 'c'));
+    };
+    // 勾選項：[[on, 文字], ...] 由 x 開始排，回傳結束 x
+    const checks = (x, y, items, gap, sz) => { items.forEach(([on, t]) => { box(x, y, on); text(x + 9, y, t, sz || 10); x += 9 + t.length * (sz || 10) * 0.98 + (gap || 10); }); };
+
+    const X0 = 30, XA = 52, XB = 122, XC = 421, XD = 451, XE = 480, XF = 523, XG = 567;
+    const f2 = v => r1(v).toFixed(2);
+    text((X0 + XG) / 2, 42, `${opt.school || ''} ${opt.year}學年度桃連區高級中等學校免試入學 多元學習表現項目積分確認表(A14)`.trim(), 11.5, 'c');
+
+    // 基本資料
+    const Y = [67.7, 83.5, 100, 134.6, 149];
+    hl(Y[0], X0, XG); hl(Y[1], X0, XG); hl(Y[2], X0, XG); hl(Y[3], X0, XG); hl(Y[4], X0, XG);
+    vl(X0, Y[0], 820.8); vl(XG, Y[0], 820.8);
+    [XB, 251, 323, XC, XD, XE, XF].forEach(x => vl(x, Y[0], Y[1]));
+    [XB, 251, 323].forEach(x => vl(x, Y[1], Y[2]));
+    [XB, XC, XD, XE, XF].forEach(x => vl(x, Y[2], Y[3]));
+    mid(X0, XB, Y[0], Y[1], '學生姓名'); mid(XB, 251, Y[0], Y[1], r.name); mid(251, 323, Y[0], Y[1], '性別'); mid(323, XC, Y[0], Y[1], r.sex);
+    mid(XC, XD, Y[0], Y[1], '班級'); mid(XD, XE, Y[0], Y[1], r.cls); mid(XE, XF, Y[0], Y[1], '座號'); mid(XF, XG, Y[0], Y[1], r.seat);
+    mid(X0, XB, Y[1], Y[2], '出生年月日'); mid(XB, 251, Y[1], Y[2], r.birth); mid(251, 323, Y[1], Y[2], '身份證字號'); mid(323, XG, Y[1], Y[2], r.pid, 10, 'l');
+    mid(X0, XB, Y[2], Y[3], '聯絡方式');
+    mid(XB, XC, Y[2], Y[3], `家中電話或行動電話：${[r.tel, r.mobile].filter(Boolean).join(' / ')}`, 10, 'l');
+    mid(XC, XD, Y[2], Y[3], ['試算', '積分'], 9.5); mid(XD, XE, Y[2], Y[3], ['採計', '積分'], 9.5);
+    mid(XE, XF, Y[2], Y[3], ['導師確認', '簽　　章'], 8.5); mid(XF, XG, Y[2], Y[3], ['家長確認', '簽　　名'], 8.5);
+    vl(XA, Y[3], Y[4]); vl(XB, Y[3], Y[4]);
+    mid(X0, XA, Y[3], Y[4], '項次', 9); mid(XA, XB, Y[3], Y[4], '審查項目'); mid(XB, XG, Y[3], Y[4], '【適性輔導】(17 分)+【多元學習】(上限 35 分)');
+
+    // 九個項目
+    const R = [149, 165, 180.7, 229.7, 294.5, 373, 438.5, 597, 628.6, 660];
+    R.slice(1).forEach(y => hl(y, X0, XE)); hl(660, X0, XG);
+    [XA, XB, XC, XD, XE, XF].forEach(x => vl(x, R[0], 660));
+    const item = (i, label) => { mid(X0, XA, R[i], R[i + 1], String(i + 1)); mid(XA, XB, R[i], R[i + 1], label); };
+    const cell = (i, a, b) => { if (a != null) mid(XC, XD, R[i], R[i + 1], a); if (b != null) mid(XD, XE, R[i], R[i + 1], b); };
+    const base = (y0, y1) => (y0 + y1) / 2 + 3.6;
+
+    // 1 畢業資格
+    item(0, '畢業資格'); checks(XB + 4, base(R[0], R[1]), [[r.gq === 6, '畢業(6 分)'], [r.gq === 2, '修業(2 分)'], [r.gq === 0, '未畢業(0 分)']], 8); cell(0, r.gq, r.gq);
+    // 2 就近入學
+    item(1, '就近入學'); checks(XB + 4, base(R[1], R[2]), [[r.near === 5, '屬桃連區(5 分)'], [r.near !== 5, '他區(0 分)']], 40); cell(1, '不填', r.near);
+    // 3 生涯規劃
+    item(2, ['生涯規劃', '(6 分)', '(可複選)']); { const h = (R[3] - R[2]) / 3;
+      vl(216, R[2], R[3]); ['(1)家長意見', '(2)導師意見', '(3)輔導老師意見'].forEach((lab, k) => {
+        const y0 = R[2] + h * k; if (k) hl(y0, XB, XC); mid(XB, 216, y0, y0 + h, lab, 10, 'l');
+        checks(220, base(y0, y0 + h), ['普高', '綜高', '技高'].map(t => [r.career[k][t], t]), 8); });
+      mid(XC, XD, R[2], R[3], ['不填', '但須', '確認'], 9.5); }
+    // 4 均衡學習
+    item(3, ['均衡學習', '(最高9 分)']); { const h = (R[4] - R[3]) / 4;
+      vl(216, R[3], R[4]); ['健康與體育', '藝術', '綜合活動', '科技'].forEach((lab, k) => {
+        const y0 = R[3] + h * k; if (k) hl(y0, XB, XD); mid(XB, 216, y0, y0 + h, lab, 10, 'l');
+        checks(220, base(y0, y0 + h), [[r.dom[k], '及格(3 分)'], [!r.dom[k], '不及格(0 分)']], 2); mid(XC, XD, y0, y0 + h, r.dom[k] * 3); });
+      mid(XD, XE, R[3], R[4], fmt(o.bal)); }
+    // 5 品德表現
+    item(4, ['品德表現', '(10 分)']); { const ym = 342, h = (ym - R[4]) / 3;
+      hl(ym, XB, XD); vl(378, R[4], R[5]);
+      [[r.bigM, '大功', '(每支 4.5 分)', r.bigD, '大過'], [r.smM, '記功', '(每支 1.5 分)', r.smD, '小過'], [r.praise, '嘉獎', '(每支 0.5 分)', r.warn, '警告']].forEach(([m, a, note, d, b], k) => {
+        const yy = base(R[4] + h * k, R[4] + h * (k + 1));
+        box(XB + 4, yy, m > 0); text(XB + 13, yy, `${a}(`, 9.5); text(XB + 46, yy, String(m), 8.5, 'c'); text(XB + 56, yy, `)支${note}`, 9.5);
+        box(XB + 168, yy, d > 0); text(XB + 177, yy, `${b}(`, 9.5); text(XB + 210, yy, String(d), 8.5, 'c'); text(XB + 220, yy, ')支', 9.5);
+      });
+      mid(378, XC, R[4], ym, ['獎勵最', '高6 分'], 9.5); mid(XC, XD, R[4], ym, f2(o.moralReward));
+      const h2 = (R[5] - ym) / 2;
+      box(XB + 4, base(ym, ym + h2), o.moralBase === 6); text(XB + 13, base(ym, ym + h2), '銷過後無記過或二次(含)警告以下紀錄(得6 分)', 9.5);
+      box(XB + 4, base(ym + h2, R[5]), o.moralBase !== 6); text(XB + 13, base(ym + h2, R[5]), '其他(0 分)', 9.5);
+      mid(378, XC, ym, R[5], ['左列二', '選一'], 9.5); mid(XC, XD, ym, R[5], o.moralBase);
+      mid(XD, XE, R[4], R[5], f2(o.moral)); }
+    // 6 服務表現（Excel 只有幹部得分，學期數留白）
+    item(5, ['服務表現', '(10 分)']); { const ym = 422, h = (ym - R[5]) / 3;
+      hl(ym, XB, XD); vl(306, R[5], ym);
+      ['擔任班級內幹部(', '自治市幹部(', '社團幹部('].forEach((t, k) => { const yy = base(R[5] + h * k, R[5] + h * (k + 1)); box(XB + 4, yy, false); text(XB + 13, yy, t, 9.5); text(XB + 13 + t.length * 9.4 + 22, yy, ')學期', 9.5); });
+      mid(306, XC, R[5], ym, ['任滿1 學期得2 分，', '最高4 分。'], 9.5, 'l'); mid(XC, XD, R[5], ym, fmt(o.cadre));
+      const yy = base(ym, R[6]); text(XB + 4, yy, '志願服務學習(', 9.5); text(XB + 83, yy, r.hours.toFixed(2), 7.5, 'c'); text(XB + 97, yy, ')小時', 9.5);
+      text(XB + 124, yy, '(取整數小時計，每小時0.3 分)', 8.5, 'l', 'red'); mid(XC, XD, ym, R[6], fmt(o.hourPts));
+      mid(XD, XE, R[5], R[6], f2(o.serv)); }
+    // 7 才藝表現
+    item(6, ['才藝表現', '(5 分)']); { vl(378, R[6], R[7]);
+      box(XB + 4, R[6] + 10.5, false); text(XB + 13, R[6] + 10.5, '個人賽', 9.5);
+      const cx = [140.4, 198, 231.8, 266.4, 290.9, 312.5, 335.5, 358.6], ry = [453.5, 468, 517, 532.5, 548, 563.5, 579];
+      hl(ry[0], cx[1], cx[7]); ry.slice(1).forEach(y => hl(y, cx[0], cx[7])); hl(ry[0], cx[0], cx[1]);
+      vl(cx[0], ry[0], ry[6]); vl(cx[7], ry[0], ry[6]); vl(cx[1], ry[0], ry[6]); cx.slice(2, 7).forEach(x => vl(x, ry[1], ry[6]));
+      mid(cx[1], cx[7], ry[0], ry[1], '積分數', 9.5); mid(cx[0], cx[1], ry[0], ry[2], ['名次', '∕', '等第'], 9.5);
+      [['一', '∕', '特優'], ['二', '∕', '優等'], ['三', '∕', '甲'], ['四', '∕', '乙'], ['五'], ['六']].forEach((t, k) => mid(cx[k + 1], cx[k + 2], ry[1], ry[2], t, 9.5));
+      [['全縣賽', 6, 5, 4, 3, 0, 0], ['區域賽', 7, 6, 5, 4, 3, 0], ['全國賽', 8, 7, 6, 5, 4, 3], ['國際賽', 10, 9, 8, 7, 6, 5]].forEach(([n, ...v], k) => {
+        const y0 = ry[k + 2], y1 = ry[k + 3]; box(cx[0] + 4, base(y0, y1), false); text(cx[0] + 13, base(y0, y1), n, 9.5);
+        v.forEach((p, j) => mid(cx[j + 1], cx[j + 2], y0, y1, p, 9.5)); });
+      box(XB + 4, base(ry[6], R[7]), false); text(XB + 13, base(ry[6], R[7]), '團體賽(比照個人賽積分折半計算)', 9.5);
+      mid(378, XC, R[6], R[7], ['如細項', '審查表', '結果'], 9.5); cell(6, o.art.toFixed(3), o.art.toFixed(3)); }
+    // 8 體適能、9 本土語言
+    item(7, ['體適能', '(6 分)']); checks(XB + 4, base(R[7], R[8]), [[o.fit === 6, '已達門檻(得 6 分)'], [o.fit !== 6, '未達門檻(得 0 分)']], 60); cell(7, o.fit, o.fit);
+    item(8, ['本土語言', '認證(2 分)']); checks(XB + 4, base(R[8], R[9]), [[o.lang === 2, '已認證(得 2 分)'], [o.lang !== 2, '未認證(得 0 分)']], 80); cell(8, o.lang, o.lang);
+
+    // 備註與附件說明
+    text(X0 + 3, base(660, 676), '備註：佐證資料表件，請依序排列於積分確認表後，分項說明如下。', 9.5);
+    const T = [676, 692.6, 741.6, 757.4, 820.8], C = [30, 75.6, 182, 270, 363.6, 460.8, 567];
+    T.forEach(y => hl(y, X0, XG)); C.slice(1, 6).forEach(x => vl(x, T[0], T[4]));
+    const tbl = (y0, y1, cells) => cells.forEach((c, k) => mid(C[k], C[k + 1], y0, y1, c, 8.8, k ? 'l' : 'c'));
+    tbl(T[0], T[1], ['項目', '畢業資格', '就近入學', '生涯規劃', '均衡學習', '']);
+    tbl(T[1], T[2], [['附件', '說明'], ['註冊組計算7上、7', '下、8上、8下成績', '來計算及格領域數'], ['依學籍所在地，', '一律滿分計算'], ['輔導室確認學生', '家長意見'], ['註冊組查核 7', '上、7下、8上、', '8下四學期成績單'], '']);
+    tbl(T[2], T[3], ['項目', '品德表現', '服務表現', '才藝表現', '體適能', '本土語言認證']);
+    tbl(T[3], T[4], [['附件', '說明'], ['生教組查核個人品', '德表現獎懲明細，', '依據學生銷過後計', '算'], ['訓育組查核各項', '幹部證明及服務', '學習手冊'], ['訓育組查核獎狀', '或證明書影本'], ['體育組查核體適能', '成績'], ['註冊組查核「本土', '語言認證證書」或', '「證書影本附處室', '核章者視同正本']]);
+    return ops;
+  }
+
   // ---------- Word (docx) 版面：WordprocessingML，字型用電腦本機的標楷體 ----------
   const GRID = [3000, 2960, 2420, 2800]; // twips，對應 PDF 的四欄
   const X = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -368,6 +480,6 @@
     };
   }
 
-  const api = { docxFiles, COLS, REG_ID, DISAB, STU_ID, GRAD, mapHeader, normalize, score, crossCheck, layout, checkTwId, fmt };
+  const api = { docxFiles, layoutA14, COLS, REG_ID, DISAB, STU_ID, GRAD, mapHeader, normalize, score, crossCheck, layout, checkTwId, fmt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.A02 = api;
 })(this);

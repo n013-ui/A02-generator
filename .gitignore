@@ -6,3 +6,4 @@ _test/
 *.pdf
 *.docx
 __pycache__/
+!template_v5.4.xlsx

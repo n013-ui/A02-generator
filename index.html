@@ -391,7 +391,14 @@ $('dlIssues').onclick = () => {
   saveFile(`${tag()}_檢核問題清單_${stamp()}.csv`, '﻿' + lines.map(l => l.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n'));
 };
 $('tplLink').onclick = e => { e.preventDefault(); $('tpl').click(); };
-$('tpl').onclick = () => {
+$('tpl').onclick = async () => {
+  const name = `${A02.FORMAT.replace(/ /g, '_')}_空白範本.xlsx`;
+  try { // 官方範本（含「填寫說明」工作表，學生資料列已清空）
+    let buf;
+    if (window.__gasTpl) { const t = atob(window.__gasTpl); buf = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) buf[i] = t.charCodeAt(i); }
+    else { const r = await fetch('template_v5.4.xlsx'); if (!r.ok) throw new Error(r.status); buf = await r.arrayBuffer(); }
+    return saveFile(name, new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  } catch (e) {}
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.aoa_to_sheet([A02.COLS.map(c => c[0])]);
   XLSX.utils.book_append_sheet(wb, ws, 'Student');

@@ -126,11 +126,12 @@
       if (/[-()\s]/.test(v)) { E(k, `${k}不可含 - ( ) 或空白`); v = v.replace(/[-()\s]/g, ''); }
       if (v && !/^\d+$/.test(v)) E(k, `${k}只能是數字`);
       const raw = g(k), shown = row.txt && (k in idx) ? s(row.txt[idx[k]]) : '';
-      if (typeof raw === 'number' && /^0\d+$/.test(shown)) { E(k, `${k}在 Excel 顯示「${shown}」，但儲存格實際存的是數字 ${raw}（開頭的 0 是儲存格格式補上的），匯入系統會變成 ${raw}。請把儲存格設成文字，再填入含區碼的完整號碼`); v = shown; }
-      else if (v && v[0] !== '0' && /^\d+$/.test(v)) { E(k, `${k}開頭缺 0，請把儲存格設成文字並填「0${v}」`); v = '0' + v; }
+      let flagged = false;
+      if (typeof raw === 'number' && /^0\d+$/.test(shown)) { flagged = true; W(k, `${k}在 Excel 顯示「${shown}」，但儲存格實際存的是數字 ${raw}（開頭的 0 是儲存格格式補上的），匯入系統會變成 ${raw}。請確認號碼，把儲存格設成文字後填入含區碼的完整號碼`); }
+      else if (v && v[0] !== '0' && /^\d+$/.test(v)) { flagged = true; W(k, isMobile ? `行動電話開頭不是 0：${v}，請確認號碼（可能 0 被 Excel 吃掉了，儲存格要設成文字）` : `市內電話開頭不是 0，可能沒有填區碼：${v}，請確認後填入含區碼的完整號碼（儲存格要設成文字）`); }
       if (v.length > 14) E(k, `${k}超過 14 碼`);
-      if (isMobile && v && !/^09\d{8}$/.test(v)) W(k, `行動電話不是 09 開頭 10 碼：${v}`);
-      if (!isMobile && /^0\d+$/.test(v) && (v.startsWith('02') ? v.length !== 10 : v.length < 9)) W(k, `市內電話含區碼應為 ${v.startsWith('02') ? '10' : '9'} 碼，目前只有 ${v.length} 碼，可能少了區碼或號碼：${v}`);
+      if (!flagged && isMobile && v && !/^09\d{8}$/.test(v)) W(k, `行動電話不是 09 開頭 10 碼：${v}`);
+      if (!flagged && !isMobile && /^0\d+$/.test(v) && (v.startsWith('02') ? v.length !== 10 : v.length < 9)) W(k, `市內電話含區碼應為 ${v.startsWith('02') ? '10' : '9'} 碼，目前只有 ${v.length} 碼，可能少了區碼或號碼：${v}`);
       return v;
     };
     r.tel = phone('市內電話'); r.ext = s(g('市內電話分機')); r.mobile = phone('行動電話', true);

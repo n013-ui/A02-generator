@@ -968,11 +968,12 @@ async function makeDocx(list, name) {
   } catch (e) { step('產生失敗：' + (e && e.message || e)); }
 }
 const tag = () => `${opts().year}_${form()}`;
-const make = (list, base) => { const f = document.querySelector('input[name=fmt]:checked').value; return f === 'docx' ? makeDocx(list, base + '.docx') : makePdf(list, base + '.pdf'); };
+const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; };
+const make = (list, base) => { const f = document.querySelector('input[name=fmt]:checked').value; base += '_' + stamp(); return f === 'docx' ? makeDocx(list, base + '.docx') : makePdf(list, base + '.pdf'); };
 $('pdfAll').onclick = () => make(rows, `${tag()}_全部`);
 $('pdfCls').onclick = () => { const c = $('cls').value; make(c ? rows.filter(r => r.cls === c) : view, `${tag()}_${c ? c + '班' : '篩選結果'}`); };
 $('pdfOne').onclick = () => { const r = view[cur]; if (r) make([r], `${tag()}_${r.cls}${r.seat}_${r.name}`); };
-$('dlMiss').onclick = () => makeDocx(rows.filter(r => r.missing), `${tag()}_缺字學生.docx`);
+$('dlMiss').onclick = () => makeDocx(rows.filter(r => r.missing), `${tag()}_缺字學生_${stamp()}.docx`);
 
 // ---------- 匯出表格 ----------
 $('a16Out').onclick = async () => {

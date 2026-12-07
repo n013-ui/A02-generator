@@ -28,7 +28,7 @@ window.__gasFont = () => {
 
 old = '<script src="a02-core.js"></script>'
 assert page.count(old) == 1
-# 官方空白範本（含填寫說明，學生資料列已清空），內嵌成 base64
+# 大會提供的範例檔（含範例資料與填寫說明），內嵌成 base64
 tpl = base64.b64encode((HERE / 'template_v5.4.xlsx').read_bytes()).decode()
 page = page.replace(old, loader + '\n<script>window.__gasTpl = "' + tpl + '";</script>\n<script>\n' + core + '\n</script>')
 (OUT / 'index.html').write_text(page, encoding='utf8')

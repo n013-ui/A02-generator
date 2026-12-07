@@ -79,7 +79,7 @@ footer{font-size:13px;color:var(--mute)}
 <body>
 <header class="band">
   <h1>A02／A14 積分確認單產生器</h1>
-  <p class="lede">匯入 116 學年度桃連區系統的<a href="#" id="tplLink" title="下載空白匯入範本">「學生資料匯入格式 v5.4」Excel</a>（表頭須與官方格式完全相同），依系統規則逐欄檢核、依 116 學年度桃連區積分對照表計算，產生可直接列印的 A02 或 A14 PDF，或可修改的 Word 檔（遇到罕用字、造字時使用）。<strong style="color:#c00">所有資料只在你的瀏覽器裡處理，不會上傳到任何地方。</strong></p>
+  <p class="lede">匯入 116 學年度桃連區系統的<a href="#" id="tplLink" title="下載匯入範本（大會範例檔，含填寫說明）">「學生資料匯入格式 v5.4」Excel</a>（表頭須與官方格式完全相同），依系統規則逐欄檢核、依 116 學年度桃連區積分對照表計算，產生可直接列印的 A02 或 A14 PDF，或可修改的 Word 檔（遇到罕用字、造字時使用）。<strong style="color:#c00">所有資料只在你的瀏覽器裡處理，不會上傳到任何地方。</strong></p>
 </header>
 
 <main class="band wrap">
@@ -104,7 +104,7 @@ footer{font-size:13px;color:var(--mute)}
         <span class="small">支援 .xlsx / .xls / .csv，讀取第一個工作表（或名為 Student 的工作表）</span>
       </div>
       <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
-      <div class="dl"><button id="tpl">下載空白匯入範本</button><button id="demo">載入示範資料</button></div>
+      <div class="dl"><button id="tpl">下載匯入範本（大會範例）</button><button id="demo">載入示範資料</button></div>
       <p class="small" id="fileinfo" style="margin:8px 0 0"></p>
     </div>
 
@@ -239,7 +239,7 @@ async function load(aoa, label) {
     rows = []; view = [];
     $('fileinfo').textContent = `${label}：表頭與「${A02.FORMAT}」不符，無法匯入`;
     $('sN').textContent = 0; $('sE').textContent = m.bad.length; $('sW').textContent = 0;
-    $('issues').innerHTML = `<div><span class="tagE">表頭</span>請改用 116 學年度桃連區系統的「${esc(A02.FORMAT)}」（可按「下載空白匯入範本」），欄名、順序、欄數都要完全相同，才能確保資料也能匯入桃連區系統：</div>`
+    $('issues').innerHTML = `<div><span class="tagE">表頭</span>請改用 116 學年度桃連區系統的「${esc(A02.FORMAT)}」（可按「下載匯入範本」），欄名、順序、欄數都要完全相同，才能確保資料也能匯入桃連區系統：</div>`
       + m.bad.slice(0, 80).map(x => `<div><span class="tagE">表頭</span>${esc(x)}</div>`).join('') + (m.bad.length > 80 ? `<div class="small">…另有 ${m.bad.length - 80} 處</div>` : '');
     $('cls').innerHTML = '<option value="">全部班級</option>';
     ['pdfAll', 'pdfCls', 'pdfOne', 'a16Out', 'xlsOut', 'dlIssues'].forEach(id => $(id).disabled = true); $('dlMiss').hidden = true;
@@ -392,8 +392,8 @@ $('dlIssues').onclick = () => {
 };
 $('tplLink').onclick = e => { e.preventDefault(); $('tpl').click(); };
 $('tpl').onclick = async () => {
-  const name = `${A02.FORMAT.replace(/ /g, '_')}_空白範本.xlsx`;
-  try { // 官方範本（含「填寫說明」工作表，學生資料列已清空）
+  const name = `${A02.FORMAT.replace(/ /g, '_')}_範例.xlsx`;
+  try { // 大會提供的範例檔（含範例資料與「填寫說明」工作表）
     let buf;
     if (window.__gasTpl) { const t = atob(window.__gasTpl); buf = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) buf[i] = t.charCodeAt(i); }
     else { const r = await fetch('template_v5.4.xlsx'); if (!r.ok) throw new Error(r.status); buf = await r.arrayBuffer(); }

@@ -240,7 +240,7 @@
     quad('學生姓名：', r.name, '學號：', r.sid);
     quad('班級座號：', `班級:${r.cls} 座號:${r.seat}`, '性別：', r.sex);
     quad('報名身分：', REG_ID[r.regId] || '', '身心障礙別：', DISAB[r.disab] || '');
-    quad('家庭收入：', r.low ? '低收入戶學生' : r.midLow ? '中低收入戶學生' : '一般', '失業勞工子女：', r.unemp ? '是' : '否');
+    quad('家庭收入：', r.low ? '低收入戶' : r.midLow ? '中低收入戶' : '一般', '失業勞工子女：', r.unemp ? '是' : '否');
     quad('身分證統一編號：', r.pid, '出生年月日：', r.birth);
     quad('畢業學校代碼：', `${r.gschool} ${opt.gschoolName || ''}`.trim(), '畢業狀態：', [`畢業民國年: ${r.gyear}`, `畢業資格: ${GRAD[r.gstat] || ''}`], U * 2);
     quad('家長姓名：', r.parent, '聯絡電話：', [`住家: ${r.tel}`, `手機: ${r.mobile}`], U * 2);
@@ -439,7 +439,7 @@
     quad('學生姓名：', r.name, '學號：', r.sid);
     quad('班級座號：', `班級:${r.cls} 座號:${r.seat}`, '性別：', r.sex);
     quad('報名身分：', REG_ID[r.regId] || '', '身心障礙別：', DISAB[r.disab] || '');
-    quad('家庭收入：', r.low ? '低收入戶學生' : r.midLow ? '中低收入戶學生' : '一般', '失業勞工子女：', r.unemp ? '是' : '否');
+    quad('家庭收入：', r.low ? '低收入戶' : r.midLow ? '中低收入戶' : '一般', '失業勞工子女：', r.unemp ? '是' : '否');
     quad('身分證統一編號：', r.pid, '出生年月日：', r.birth);
     quad('畢業學校代碼：', `${r.gschool} ${opt.gschoolName || ''}`.trim(), '畢業狀態：', [`畢業民國年: ${r.gyear}`, `畢業資格: ${GRAD[r.gstat] || ''}`], U * 2);
     quad('家長姓名：', r.parent, '聯絡電話：', [`住家: ${r.tel}`, `手機: ${r.mobile}`], U * 2);

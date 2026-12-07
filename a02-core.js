@@ -3,8 +3,7 @@
 (function (root) {
   'use strict';
 
-  // ---------- 欄位定義（對應「學生資料匯入格式 v5.4」，相容 v5.3）----------
-  // req: 必有欄位；opt: 可無欄位
+  // ---------- 欄位定義（116 學年度系統「學生資料匯入格式 v5.4」，表頭須完全一致）----------
   const COLS = [
     ['考區代碼', 'req'], ['集報單位代碼', 'req'], ['序號', 'opt'], ['學號', 'req'], ['班級', 'req'], ['座號', 'req'],
     ['學生姓名', 'req'], ['身分證統一編號', 'req'], ['非中華民國身分證號', 'opt'], ['性別', 'req'],
@@ -17,11 +16,9 @@
     ['擔任過班級或學生幹部得分', 'req'], ['志願服務學習時數', 'req'], ['才藝表現', 'req'], ['體適能', 'req'],
     ['家長意見_普高', 'req'], ['家長意見_技高', 'req'], ['家長意見_綜高', 'req'],
     ['導師意見_普高', 'req'], ['導師意見_技高', 'req'], ['導師意見_綜高', 'req'],
-    ['輔導教師意見_普高', 'req'], ['輔導教師意見_技高', 'req'], ['輔導教師意見_綜高', 'req'], ['本土語言認證', 'req'],
-    // 選填：正式報名時若有會考成績可加這幾欄
-    ['會考國文', 'opt'], ['會考數學', 'opt'], ['會考英語', 'opt'], ['會考社會', 'opt'], ['會考自然', 'opt'], ['寫作測驗', 'opt']
+    ['輔導教師意見_普高', 'req'], ['輔導教師意見_技高', 'req'], ['輔導教師意見_綜高', 'req'], ['本土語言認證', 'req']
   ];
-  const ALIAS = { '低收入戶': '低收入戶學生', '中低收入戶': '中低收入戶學生', '畢、肄或修業': '畢業狀態', '畢肄或修業': '畢業狀態', 'Email': 'EMail', 'E-mail': 'EMail', 'email': 'EMail' };
+  const FORMAT = '學生資料匯入格式 v5.4';
 
   const REG_ID = { '0': '一般生', '1': '身障生', '2': '原住民(有母語認證)', '3': '原住民(無母語認證)', '4': '蒙藏生',
     '5': '外派子女25%', '6': '外派子女15%', '7': '外派子女10%', '8': '退伍軍人25%', '9': '退伍軍人20%', 'A': '退伍軍人15%',
@@ -50,14 +47,18 @@
   }
 
   // ---------- 對應表頭 ----------
+  // 表頭必須與 v5.4 完全相同（欄名、順序、欄數），否則不受理
+  const colName = i => { let t = ''; for (i++; i > 0; i = Math.floor((i - 1) / 26)) t = String.fromCharCode(65 + (i - 1) % 26) + t; return t; };
   function mapHeader(hdr) {
-    const idx = {}, unknown = [];
-    hdr.forEach((h, i) => {
-      let k = s(h).replace(/\s+/g, ''); k = ALIAS[k] || k;
-      if (COLS.some(c => c[0] === k)) { if (!(k in idx)) idx[k] = i; } else if (k) unknown.push(s(h));
+    const h = (hdr || []).map(v => (v === null || v === undefined) ? '' : String(v));
+    while (h.length && h[h.length - 1].trim() === '') h.pop();
+    const idx = {}, bad = [];
+    COLS.forEach(([k], i) => {
+      if (h[i] === k) idx[k] = i;
+      else bad.push(`${colName(i)} 欄應為「${k}」，目前是${h[i] === undefined || h[i] === '' ? '空白' : `「${h[i]}」`}`);
     });
-    const missing = COLS.filter(c => c[1] === 'req' && !(c[0] in idx)).map(c => c[0]);
-    return { idx, missing, unknown };
+    h.slice(COLS.length).forEach((v, j) => bad.push(`${colName(COLS.length + j)} 欄「${v}」是多出來的欄位，請刪除`));
+    return { idx, bad, ok: bad.length === 0, missing: [], unknown: [] };
   }
 
   // ---------- 單筆整理 + 驗證 ----------
@@ -69,7 +70,7 @@
 
     const pad = (k, len, label) => {
       let v = s(g(k));
-      if (v !== '' && /^\d+$/.test(v) && v.length < len) { W(k, `${label || k}「${v}」不足 ${len} 碼，已自動補 0`); v = v.padStart(len, '0'); }
+      if (v !== '' && /^\d+$/.test(v) && v.length < len) { E(k, `${label || k}「${v}」須為 ${len} 碼，請把儲存格設成文字並填「${v.padStart(len, '0')}」`); v = v.padStart(len, '0'); }
       return v;
     };
     // 代碼欄
@@ -83,9 +84,9 @@
     if (!/^\d{2}$/.test(r.cls)) E('班級', '班級須為 2 碼數字'); if (!/^\d{2}$/.test(r.seat)) E('座號', '座號須為 2 碼數字');
     r.name = s(g('學生姓名')); if (!r.name) E('學生姓名', '學生姓名空白');
 
-    r.foreign = s(g('非中華民國身分證號')).toUpperCase();
-    r.pid = s(g('身分證統一編號')).toUpperCase();
-    if (r.foreign && r.foreign !== 'V') E('非中華民國身分證號', '此欄只能填 V 或留空白');
+    r.foreign = s(g('非中華民國身分證號'));
+    r.pid = s(g('身分證統一編號'));
+    if (r.foreign && r.foreign !== 'V') E('非中華民國身分證號', `此欄只能填大寫 V 或留空白（目前：「${r.foreign}」）`);
     if (!r.pid) E('身分證統一編號', '身分證統一編號空白');
     else if (r.foreign !== 'V') {
       if (!/^[A-Z][1289]\d{8}$/.test(r.pid)) E('身分證統一編號', `身分證號格式錯誤：${r.pid}`);
@@ -93,8 +94,8 @@
     }
 
     const sex = s(g('性別'));
-    r.sex = ({ '1': '男', '2': '女', '男': '男', '女': '女' })[sex] || '';
-    if (!r.sex) E('性別', `性別應為 1/男 或 2/女（目前：「${sex}」）`);
+    r.sex = ({ '1': '男', '2': '女' })[sex] || '';
+    if (!r.sex) E('性別', `性別只能填 1（男）或 2（女）（目前：「${sex}」）`);
     else if (r.pid && r.foreign !== 'V' && /^[A-Z][12]/.test(r.pid) && (r.pid[1] === '1') !== (r.sex === '男')) W('性別', '性別與身分證號第 2 碼不一致');
 
     const by = num(g('出生年(民國年)')), bm = num(g('出生月')), bd = num(g('出生日'));
@@ -108,7 +109,7 @@
     r.gyear = s(g('畢業年(民國年)')); if (!isInt(r.gyear)) E('畢業年(民國年)', '畢業年須為數字（民國年）');
     r.gstat = s(g('畢業狀態')); if (!(r.gstat in GRAD)) E('畢業狀態', '畢業狀態應為 0/1/2');
 
-    const code = (k, map) => { const v = s(g(k)).toUpperCase(); if (!(v in map)) E(k, `${k}代碼「${v}」不在清單內`); return v; };
+    const code = (k, map) => { const v = s(g(k)); if (!(v in map)) E(k, `${k}代碼「${v}」不在清單內（英文代碼須大寫）`); return v; };
     r.stuId = code('學生身分', STU_ID); r.regId = code('學生報名身分', REG_ID); r.disab = code('身心障礙', DISAB);
     if (r.regId === '1' && r.disab === '0') W('學生報名身分', '報名身分為身障生，但身心障礙欄為 0');
     if (r.regId === '2' || r.regId === '3') { if (r.stuId !== '1') W('學生報名身分', '報名身分為原住民，但學生身分不是 1/原住民'); }
@@ -118,12 +119,13 @@
     if (r.low && r.midLow) E('低收入戶學生', '低收入戶學生與中低收入戶學生不可同時為 1');
     if (s(g('資料授權')) === '0') W('資料授權', '資料授權為 0（不同意）');
 
-    r.parent = s(g('家長姓名')); if (!r.parent) W('家長姓名', '家長姓名空白');
+    if (s(g('就學區')) !== '') E('就學區', '就學區不需填寫，請保留空白');
+    r.parent = s(g('家長姓名')); if (!r.parent) E('家長姓名', '家長姓名空白');
     const phone = (k, isMobile) => {
       let v = s(g(k));
-      if (/[-()\s]/.test(v)) { W(k, `${k}含 - ( ) 或空白，已移除`); v = v.replace(/[-()\s]/g, ''); }
+      if (/[-()\s]/.test(v)) { E(k, `${k}不可含 - ( ) 或空白`); v = v.replace(/[-()\s]/g, ''); }
       if (v && !/^\d+$/.test(v)) E(k, `${k}只能是數字`);
-      if (v && v[0] !== '0' && /^\d+$/.test(v)) { W(k, `${k}開頭缺 0（Excel 數字格式常見），已補 0`); v = '0' + v; }
+      if (v && v[0] !== '0' && /^\d+$/.test(v)) { E(k, `${k}開頭缺 0，請把儲存格設成文字並填「0${v}」`); v = '0' + v; }
       if (v.length > 14) E(k, `${k}超過 14 碼`);
       if (isMobile && v && !/^09\d{8}$/.test(v)) W(k, `行動電話不是 09 開頭 10 碼：${v}`);
       return v;
@@ -136,7 +138,7 @@
 
     // 積分欄
     const pick = (k, allowed) => { const v = s(g(k)); if (!allowed.includes(v)) { E(k, `${k}只能填 ${allowed.join('/')}（目前：「${v}」）`); return 0; } return +v; };
-    const cnt = k => { const v = s(g(k)); if (v === '') return 0; if (!isInt(v)) { E(k, `${k}須為 0 以上整數（目前：「${v}」）`); return 0; } return +v; };
+    const cnt = k => { const v = s(g(k)); if (v === '') { E(k, `${k}空白，沒有請填 0`); return 0; } if (!isInt(v)) { E(k, `${k}須為 0 以上整數（目前：「${v}」）`); return 0; } return +v; };
     r.gq = pick('畢業資格', ['0', '2', '6']);
     if (r.gstat === '1' && r.gq !== 6) W('畢業資格', '畢業狀態為「畢業」但畢業資格不是 6 分');
     if (r.gstat === '2' && r.gq !== 2) W('畢業資格', '畢業狀態為「修業」但畢業資格不是 2 分');
@@ -146,7 +148,7 @@
     r.bigM = cnt('大功支數'); r.smM = cnt('小功支數'); r.praise = cnt('嘉獎支數');
     r.cadre = pick('擔任過班級或學生幹部得分', ['0', '2', '4']);
     const h = num(g('志願服務學習時數'));
-    if (s(g('志願服務學習時數')) === '') r.hours = 0;
+    if (s(g('志願服務學習時數')) === '') { E('志願服務學習時數', '志願服務學習時數空白，沒有請填 0'); r.hours = 0; }
     else if (!(h >= 0)) { E('志願服務學習時數', '志願服務學習時數須為 0 以上數字'); r.hours = 0; }
     else { r.hours = h; if (h > 300) W('志願服務學習時數', `時數 ${h} 偏高，請確認填的是「時數」不是「分數」`); }
     const art = num(g('才藝表現'));
@@ -154,7 +156,7 @@
     r.fit = pick('體適能', ['0', '6']);
     r.career = ['家長意見', '導師意見', '輔導教師意見'].map(p => ({ 普高: pick(p + '_普高', ['0', '1']), 技高: pick(p + '_技高', ['0', '1']), 綜高: pick(p + '_綜高', ['0', '1']) }));
     r.lang = pick('本土語言認證', ['0', '2']);
-    // 會考（選填）
+    // 會考（匯入格式無此欄，A02 顯示「無成績」）
     r.exam = ['會考國文', '會考數學', '會考英語', '會考社會', '會考自然'].map(k => {
       const v = s(g(k)).toUpperCase().replace(/＋/g, '+'); if (!v) return '';
       if (!(v in EXAM)) { E(k, `${k}只能填 A++、A+、A、B++、B+、B、C 或留白`); return ''; } return v;
@@ -553,6 +555,6 @@
     };
   }
 
-  const api = { docxFiles, layoutA14, COLS, REG_ID, DISAB, STU_ID, GRAD, mapHeader, normalize, score, crossCheck, layout, checkTwId, fmt };
+  const api = { FORMAT, docxFiles, layoutA14, COLS, REG_ID, DISAB, STU_ID, GRAD, mapHeader, normalize, score, crossCheck, layout, checkTwId, fmt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.A02 = api;
 })(this);

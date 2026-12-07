@@ -79,7 +79,7 @@ footer{font-size:13px;color:var(--mute)}
 <body>
 <header class="band">
   <h1>A02／A14 積分確認單產生器</h1>
-  <p class="lede">匯入「學生資料匯入格式」Excel，自動檢核欄位、依 116 學年度桃連區積分對照表計算，產生可直接列印的 A02 或 A14 PDF，或可修改的 Word 檔（遇到罕用字、造字時使用）。所有資料只在你的瀏覽器裡處理，不會上傳到任何地方。</p>
+  <p class="lede">匯入 116 學年度桃連區系統的「學生資料匯入格式 v5.4」Excel（表頭須與官方格式完全相同），依系統規則逐欄檢核、依 116 學年度桃連區積分對照表計算，產生可直接列印的 A02 或 A14 PDF，或可修改的 Word 檔（遇到罕用字、造字時使用）。所有資料只在你的瀏覽器裡處理，不會上傳到任何地方。</p>
 </header>
 
 <main class="band wrap">
@@ -233,6 +233,16 @@ async function load(aoa, label) {
   const hi = aoa.findIndex(r => r.some(c => String(c).trim() === '學號'));
   if (hi < 0) { toast('找不到表頭列（需有「學號」欄）'); return; }
   const m = A02.mapHeader(aoa[hi]);
+  if (!m.ok) {
+    rows = []; view = [];
+    $('fileinfo').textContent = `${label}：表頭與「${A02.FORMAT}」不符，無法匯入`;
+    $('sN').textContent = 0; $('sE').textContent = m.bad.length; $('sW').textContent = 0;
+    $('issues').innerHTML = `<div><span class="tagE">表頭</span>請改用 116 學年度桃連區系統的「${esc(A02.FORMAT)}」（可按「下載空白匯入範本」），欄名、順序、欄數都要完全相同，才能確保資料也能匯入桃連區系統：</div>`
+      + m.bad.slice(0, 80).map(x => `<div><span class="tagE">表頭</span>${esc(x)}</div>`).join('') + (m.bad.length > 80 ? `<div class="small">…另有 ${m.bad.length - 80} 處</div>` : '');
+    $('cls').innerHTML = '<option value="">全部班級</option>';
+    ['pdfAll', 'pdfCls', 'pdfOne', 'xlsOut', 'dlIssues'].forEach(id => $(id).disabled = true); $('dlMiss').hidden = true;
+    filter(); show(-1); return;
+  }
   const body = aoa.slice(hi + 1).map((r, i) => [r, hi + i + 2]).filter(([r]) => r.some(c => String(c).trim() !== ''));
   rows = body.map(([r, n]) => A02.normalize(r, m.idx, n));
   A02.crossCheck(rows);
@@ -243,13 +253,11 @@ async function load(aoa, label) {
     r.sc = A02.score(r);
   });
   rows.sort((a, b) => (a.cls + a.seat).localeCompare(b.cls + b.seat) || a.rowNo - b.rowNo);
-  const head = m.missing.length ? `<div><span class="tagE">表頭</span>缺少欄位：${esc(m.missing.join('、'))}（請確認使用匯入格式範本）</div>` : '';
-  const unk = m.unknown.length ? `<div><span class="tagW">表頭</span>未使用的欄位：${esc(m.unknown.join('、'))}</div>` : '';
   $('fileinfo').textContent = `${label}：讀到 ${rows.length} 位學生`;
-  const E = rows.reduce((a, r) => a + r.err.length, 0) + m.missing.length, W = rows.reduce((a, r) => a + r.warnings.length, 0);
+  const E = rows.reduce((a, r) => a + r.err.length, 0) + 0, W = rows.reduce((a, r) => a + r.warnings.length, 0);
   $('sN').textContent = rows.length; $('sE').textContent = E; $('sW').textContent = W;
   const items = rows.flatMap((r, i) => [...r.err.map(x => ['E', r, x]), ...r.warnings.map(x => ['W', r, x])]);
-  $('issues').innerHTML = head + unk + (items.length ? items.slice(0, 600).map(([t, r, x]) =>
+  $('issues').innerHTML = (items.length ? items.slice(0, 600).map(([t, r, x]) =>
     `<div data-k="${rows.indexOf(r)}"><span class="tag${t}">${t === 'E' ? '錯誤' : '提醒'}</span>第 ${r.rowNo} 列 ${esc(r.cls)}${esc(r.seat)} ${esc(r.name)}：${esc(x.m)}</div>`).join('')
     + (items.length > 600 ? `<div class="small">…另有 ${items.length - 600} 筆，請下載問題清單</div>` : '')
     : '<div class="small" style="color:var(--teal)">全部欄位檢核通過。</div>');
@@ -372,9 +380,9 @@ $('dlIssues').onclick = () => {
 };
 $('tpl').onclick = () => {
   const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet([A02.COLS.slice(0, 57).map(c => c[0]), demoRows()[0]]);
+  const ws = XLSX.utils.aoa_to_sheet([A02.COLS.map(c => c[0])]);
   XLSX.utils.book_append_sheet(wb, ws, 'Student');
-  saveFile('學生資料匯入格式_範本.xlsx', new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]));
+  saveFile(`${A02.FORMAT.replace(/ /g, '_')}_空白範本.xlsx`, new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]));
 };
 
 // ---------- 示範資料（虛構）----------
@@ -387,7 +395,7 @@ function demoRows() {
   return p.map(([n, sx, c, s, praise, warn, smD, smM, cadre, hrs], i) => ['05', '034999', i + 1, '11300' + (i + 1), c, s, n, fakeId(i, sx), '', sx, '101', '03', String(10 + i), '034999', 116, '1', 0, i === 1 ? 2 : 0, 0, '', '0', i === 2 ? '1' : '0', 0, 1,
     n[0] + '家長', i === 3 ? '' : '0332123' + i, '', '09' + String(12345670 + i).padStart(8, '0'), '338', '桃園市蘆竹區示範路' + (i + 1) + '號', '', 6, 5, 1, 1, i === 2 ? 0 : 1, 1, 0, smD, warn, 0, smM, praise, cadre, hrs, i === 0 ? 2.5 : 0, i === 3 ? 0 : 6, 1, 0, 1, 1, 0, 1, 1, 0, 1, i === 1 ? 2 : 0]);
 }
-$('demo').onclick = () => { isDemo = true; load([A02.COLS.slice(0, 57).map(c => c[0]), ...demoRows()], '示範資料（虛構學生）'); };
+$('demo').onclick = () => { isDemo = true; load([A02.COLS.map(c => c[0]), ...demoRows()], '示範資料（虛構學生）'); };
 
 show(-1);
 }

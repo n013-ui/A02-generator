@@ -144,9 +144,11 @@ footer{font-size:13px;color:var(--mute)}
 
   <section class="viewer">
     <div class="bar">
+      <button id="prevCls" aria-label="上一班第一位">⇤ 上一班</button>
       <button id="prev" aria-label="上一位">← 上一位</button>
       <span class="who" id="who">示範：空白預覽</span>
       <button id="next" aria-label="下一位">下一位 →</button>
+      <button id="nextCls" aria-label="下一班第一位">下一班 ⇥</button>
     </div>
     <ul class="msgs" id="msgs"></ul>
     <div class="paper" id="paper"></div>
@@ -889,7 +891,17 @@ function filter() {
 $('tb').onclick = e => { const tr = e.target.closest('tr[data-i]'); if (tr) show(+tr.dataset.i); };
 $('prev').onclick = () => show(Math.max(0, cur - 1));
 $('next').onclick = () => show(Math.min(view.length - 1, cur + 1));
-document.addEventListener('keydown', e => { if (e.target.matches('input,select')) return; if (e.key === 'ArrowLeft') $('prev').click(); if (e.key === 'ArrowRight') $('next').click(); });
+// 跳到上一班／下一班的第一位（依目前篩選後的名單）
+const jumpCls = d => {
+  if (!view.length) return;
+  const c = view[Math.max(cur, 0)].cls, starts = view.map((r, i) => i).filter(i => i === 0 || view[i].cls !== view[i - 1].cls);
+  const k = starts.findIndex(i => view[i].cls === c);
+  const t = starts[Math.min(starts.length - 1, Math.max(0, k + d))];
+  if (t !== undefined) show(t);
+};
+$('prevCls').onclick = () => jumpCls(-1);
+$('nextCls').onclick = () => jumpCls(1);
+document.addEventListener('keydown', e => { if (e.target.matches('input,select')) return; if (e.key === 'ArrowLeft') $('prev').click(); if (e.key === 'ArrowRight') $('next').click(); if (e.key === 'PageUp') { e.preventDefault(); jumpCls(-1); } if (e.key === 'PageDown') { e.preventDefault(); jumpCls(1); } });
 
 // ---------- 預覽（與 PDF 共用同一份版面指令）----------
 function svgOf(ops) {

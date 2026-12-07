@@ -985,9 +985,9 @@ $('a16Out').onclick = async () => {
   await saveFile(`${opts().year}_A16_1_多元學習表現項目統計表.xlsx`, blob);
 };
 $('xlsOut').onclick = () => {
-  const hdr = ['班級', '座號', '學號', '姓名', '畢業資格', '就近入學', '適性輔導小計(不含志願序/生涯)', '均衡學習', '品德表現', '服務表現', '才藝表現', '體適能', '本土語言', '多元學習表現', '會考', '合計(不含志願序/生涯)', '錯誤', '提醒'];
-  const data = rows.map(r => { const s = r.sc; return [r.cls, r.seat, r.sid, r.name, r.gq, r.near, s.adapt, s.bal, s.moral, s.serv, s.art, s.fit, s.lang, s.multi, s.exam, s.total, r.err.map(x => x.m).join('；'), r.warnings.map(x => x.m).join('；')]; });
-  const wb = XLSX.utils.book_new(); const ws = XLSX.utils.aoa_to_sheet([hdr, ...data]); ws['!cols'] = hdr.map((h, i) => ({ wch: i > 15 ? 40 : Math.max(6, h.length * 2) }));
+  const hdr = ['班級', '座號', '學號', '姓名', '畢業資格', '就近入學', '適性輔導小計(不含志願序/生涯)', '均衡學習', '品德表現', '服務表現', '才藝表現', '體適能', '本土語言', '多元學習表現', '錯誤', '提醒'];
+  const data = rows.map(r => { const s = r.sc; return [r.cls, r.seat, r.sid, r.name, r.gq, r.near, s.adapt, s.bal, s.moral, s.serv, s.art, s.fit, s.lang, s.multi, r.err.map(x => x.m).join('；'), r.warnings.map(x => x.m).join('；')]; });
+  const wb = XLSX.utils.book_new(); const ws = XLSX.utils.aoa_to_sheet([hdr, ...data]); ws['!cols'] = hdr.map((h, i) => ({ wch: i > 13 ? 40 : Math.max(6, h.length * 2) }));
   XLSX.utils.book_append_sheet(wb, ws, '積分總表');
   saveFile(`${tag()}_積分總表.xlsx`, new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]));
 };

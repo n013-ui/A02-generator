@@ -652,8 +652,81 @@ window.__gasFont = () => {
     return wPara(title, { al: 'c', sz: 24, pb: !first }) + gap(140) + wTable(rows, GRID) + gap(220)
       + wTable(sig, SG) + wPara('＊以上資料經本校確認無誤，謹此證明。', {});
   }
-  function docxFiles(list, opt) {
-    const body = list.map((x, i) => docxPage(x.r, x.o, opt, i === 0)).join('');
+  // ---- A14 的 Word 版：以 x 座標（pt）定義欄界，自動換算合併欄 ----
+  function docxTable(bounds, rows) {
+    const grid = bounds.slice(1).map((b, i) => Math.round((b - bounds[i]) * 20));
+    const ix = x => { const i = bounds.indexOf(x); if (i < 0) throw new Error('欄界不存在 ' + x); return i; };
+    const run = (t, sz, color) => `<w:r><w:rPr>${color ? `<w:color w:val="${color}"/>` : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr><w:t xml:space="preserve">${X(t)}</w:t></w:r>`;
+    const para = (p, al, sz) => `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="${al === 'c' ? 'center' : 'left'}"/></w:pPr>${(Array.isArray(p) ? p : [[p]]).map(([t, c, s2]) => run(t, s2 || sz, c)).join('')}</w:p>`;
+    const body = rows.map(({ h, cells }) => `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${Math.round(h * 20)}" w:hRule="atLeast"/></w:trPr>` + cells.map(c => {
+      const a = ix(c.x0), b = ix(c.x1), w = grid.slice(a, b).reduce((s, v) => s + v, 0), sz = c.sz || 20;
+      const ps = c.raw != null ? c.raw : (c.vm === 'continue' ? '<w:p/>' : (Array.isArray(c.c) ? c.c : [c.c ?? '']).map(p => para(p, c.al, sz)).join(''));
+      return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${b - a > 1 ? `<w:gridSpan w:val="${b - a}"/>` : ''}${c.vm ? `<w:vMerge${c.vm === 'restart' ? ' w:val="restart"' : ''}/>` : ''}<w:vAlign w:val="${c.va || 'center'}"/></w:tcPr>${ps}</w:tc>`;
+    }).join('') + '</w:tr>').join('');
+    return wTable([body], grid).replace('<w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar>', '<w:tblCellMar><w:left w:w="50" w:type="dxa"/><w:right w:w="40" w:type="dxa"/></w:tblCellMar>');
+  }
+  function docxPageA14(r, o, opt, first) {
+    const B = v => v ? '■' : '□', f2 = v => r1(v).toFixed(2);
+    const X0 = 30, XA = 52, XB = 122, XC = 421, XD = 451, XE = 480, XF = 523, XG = 567;
+    const bounds = [X0, XA, XB, 216, 251, 306, 323, 378, XC, XD, XE, XF, XG];
+    const c = (x0, x1, content, o2) => Object.assign({ x0, x1, c: content }, o2 || {});
+    const C = { al: 'c' }, S = { sz: 19 }, SC = { al: 'c', sz: 19 };
+    const rows = [];
+    rows.push({ h: 15.8, cells: [c(X0, XB, '學生姓名', C), c(XB, 251, r.name, C), c(251, 323, '性別', C), c(323, XC, r.sex, C), c(XC, XD, '班級', C), c(XD, XE, r.cls, C), c(XE, XF, '座號', C), c(XF, XG, r.seat, C)] });
+    rows.push({ h: 16.5, cells: [c(X0, XB, '出生年月日', C), c(XB, 251, r.birth, C), c(251, 323, '身份證字號', C), c(323, XG, r.pid)] });
+    rows.push({ h: 34.6, cells: [c(X0, XB, '聯絡方式', C), c(XB, XC, `家中電話或行動電話：${[r.tel, r.mobile].filter(Boolean).join(' / ')}`), c(XC, XD, ['試算', '積分'], SC), c(XD, XE, ['採計', '積分'], SC), c(XE, XF, ['導師確認', '簽　　章'], { al: 'c', sz: 17 }), c(XF, XG, ['家長確認', '簽　　名'], { al: 'c', sz: 17 })] });
+    rows.push({ h: 14.4, cells: [c(X0, XA, '項次', { al: 'c', sz: 15 }), c(XA, XB, '審查項目', C), c(XB, XG, '【適性輔導】(17 分)+【多元學習】(上限 35 分)', C)] });
+    let firstItem = true;
+    const sign = () => { const vm = firstItem ? 'restart' : 'continue'; firstItem = false; return [c(XE, XF, '', { vm }), c(XF, XG, '', { vm })]; };
+    // 一列一項；sub 為子列（項次、審查項目以 vMerge 合併）
+    const item = (n, label, subs) => subs.forEach((s, k) => rows.push({ h: s.h, cells: [
+      c(X0, XA, k ? '' : String(n), Object.assign({ al: 'c' }, subs.length > 1 ? { vm: k ? 'continue' : 'restart' } : {})),
+      c(XA, XB, k ? '' : label, Object.assign({ al: 'c' }, subs.length > 1 ? { vm: k ? 'continue' : 'restart' } : {})),
+      ...s.cells, ...sign()] }));
+    const chk = items => items.map(([on, t]) => B(on) + t).join('　　');
+
+    item(1, '畢業資格', [{ h: 16, cells: [c(XB, XC, chk([[r.gq === 6, '畢業(6 分)'], [r.gq === 2, '修業(2 分)'], [r.gq === 0, '未畢業(0 分)']])), c(XC, XD, r.gq, C), c(XD, XE, r.gq, C)] }]);
+    item(2, '就近入學', [{ h: 15.7, cells: [c(XB, XC, chk([[r.near === 5, '屬桃連區(5 分)'], [r.near !== 5, '他區(0 分)']])), c(XC, XD, '不填', C), c(XD, XE, r.near, C)] }]);
+    item(3, ['生涯規劃', '(6 分)', '(可複選)'], ['(1)家長意見', '(2)導師意見', '(3)輔導老師意見'].map((lab, k) => ({ h: 16.3, cells: [
+      c(XB, 216, lab), c(216, XC, ['普高', '綜高', '技高'].map(t => B(r.career[k][t]) + t).join('　')),
+      c(XC, XD, k ? '' : ['不填', '但須', '確認'], { al: 'c', sz: 19, vm: k ? 'continue' : 'restart' }), c(XD, XE, '', { vm: k ? 'continue' : 'restart' })] })));
+    item(4, ['均衡學習', '(最高9 分)'], ['健康與體育', '藝術', '綜合活動', '科技'].map((lab, k) => ({ h: 16.2, cells: [
+      c(XB, 216, lab), c(216, XC, chk([[r.dom[k], '及格(3 分)'], [!r.dom[k], '不及格(0 分)']])), c(XC, XD, r.dom[k] * 3, C),
+      c(XD, XE, k ? '' : fmt(o.bal), { al: 'c', vm: k ? 'continue' : 'restart' })] })));
+    item(5, ['品德表現', '(10 分)'], [
+      { h: 47.5, cells: [c(XB, 378, [`${B(r.bigM > 0)}大功( ${r.bigM} )支(每支 4.5 分)　${B(r.bigD > 0)}大過( ${r.bigD} )支`, `${B(r.smM > 0)}記功( ${r.smM} )支(每支 1.5 分)　${B(r.smD > 0)}小過( ${r.smD} )支`, `${B(r.praise > 0)}嘉獎( ${r.praise} )支(每支 0.5 分)　${B(r.warn > 0)}警告( ${r.warn} )支`], S),
+        c(378, XC, ['獎勵最', '高6 分'], SC), c(XC, XD, f2(o.moralReward), { al: 'c', sz: 17 }), c(XD, XE, f2(o.moral), { al: 'c', sz: 17, vm: 'restart' })] },
+      { h: 31, cells: [c(XB, 378, [`${B(o.moralBase === 6)}銷過後無記過或二次(含)警告以下紀錄(得6 分)`, `${B(o.moralBase !== 6)}其他(0 分)`], S),
+        c(378, XC, ['左列二', '選一'], SC), c(XC, XD, o.moralBase, C), c(XD, XE, '', { vm: 'continue' })] }]);
+    item(6, ['服務表現', '(10 分)'], [
+      { h: 49, cells: [c(XB, 306, ['□擔任班級內幹部(　　)學期', '□自治市幹部(　　)學期', '□社團幹部(　　)學期'], S), c(306, XC, ['任滿1 學期得2 分，', '最高4 分。'], S), c(XC, XD, fmt(o.cadre), C), c(XD, XE, f2(o.serv), { al: 'c', sz: 17, vm: 'restart' })] },
+      { h: 16.5, cells: [c(XB, XC, [[[`志願服務學習( ${r.hours.toFixed(2)} )小時 `], ['(取整數小時計，每小時0.3 分)', 'DD0000', 17]]], S), c(XC, XD, fmt(o.hourPts), C), c(XD, XE, '', { vm: 'continue' })] }]);
+    // 才藝：儲存格內放一個巢狀表格
+    const tb = [140.4, 198, 231.8, 266.4, 290.9, 312.5, 335.5, 358.6];
+    const nested = docxTable(tb, [
+      { h: 14, cells: [c(tb[0], tb[1], ['名次', '∕', '等第'], { al: 'c', sz: 19, vm: 'restart' }), c(tb[1], tb[7], '積分數', SC)] },
+      { h: 49, cells: [c(tb[0], tb[1], '', { vm: 'continue' }), ...[['一', '∕', '特優'], ['二', '∕', '優等'], ['三', '∕', '甲'], ['四', '∕', '乙'], ['五'], ['六']].map((t, k) => c(tb[k + 1], tb[k + 2], t, SC))] },
+      ...[['全縣賽', 6, 5, 4, 3, 0, 0], ['區域賽', 7, 6, 5, 4, 3, 0], ['全國賽', 8, 7, 6, 5, 4, 3], ['國際賽', 10, 9, 8, 7, 6, 5]].map(([n, ...v]) => ({ h: 15.4, cells: [c(tb[0], tb[1], '□' + n, S), ...v.map((p, j) => c(tb[j + 1], tb[j + 2], p, SC))] }))]);
+    const pS = t => `<w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:rPr><w:sz w:val="19"/><w:szCs w:val="19"/></w:rPr><w:t xml:space="preserve">${X(t)}</w:t></w:r></w:p>`;
+    item(7, ['才藝表現', '(5 分)'], [{ h: 158.5, cells: [c(XB, 378, null, { raw: pS('□個人賽') + nested.replace('<w:tblW w:w="', '<w:tblInd w:w="300" w:type="dxa"/><w:tblW w:w="') + pS('□團體賽(比照個人賽積分折半計算)'), va: 'top' }),
+      c(378, XC, ['如細項', '審查表', '結果'], SC), c(XC, XD, o.art.toFixed(3), { al: 'c', sz: 16 }), c(XD, XE, o.art.toFixed(3), { al: 'c', sz: 16 })] }]);
+    item(8, ['體適能', '(6 分)'], [{ h: 31.6, cells: [c(XB, XC, chk([[o.fit === 6, '已達門檻(得 6 分)'], [o.fit !== 6, '未達門檻(得 0 分)']])), c(XC, XD, o.fit, C), c(XD, XE, o.fit, C)] }]);
+    item(9, ['本土語言', '認證(2 分)'], [{ h: 31.4, cells: [c(XB, XC, chk([[o.lang === 2, '已認證(得 2 分)'], [o.lang !== 2, '未認證(得 0 分)']])), c(XC, XD, o.lang, C), c(XD, XE, o.lang, C)] }]);
+
+    const T = [30, 75.6, 182, 270, 363.6, 460.8, 567], N = { sz: 17 }, NC = { al: 'c', sz: 17 };
+    const note = docxTable(T, [
+      { h: 16, cells: [c(T[0], T[6], '備註：佐證資料表件，請依序排列於積分確認表後，分項說明如下。', S)] },
+      { h: 16.6, cells: [c(T[0], T[1], '項目', NC), ...['畢業資格', '就近入學', '生涯規劃', '均衡學習', ''].map((t, k) => c(T[k + 1], T[k + 2], t, N))] },
+      { h: 49, cells: [c(T[0], T[1], ['附件', '說明'], NC), ...[['註冊組計算7上、7', '下、8上、8下成績', '來計算及格領域數'], ['依學籍所在地，', '一律滿分計算'], ['輔導室確認學生', '家長意見'], ['註冊組查核 7', '上、7下、8上、', '8下四學期成績單'], ''].map((t, k) => c(T[k + 1], T[k + 2], t, N))] },
+      { h: 15.8, cells: [c(T[0], T[1], '項目', NC), ...['品德表現', '服務表現', '才藝表現', '體適能', '本土語言認證'].map((t, k) => c(T[k + 1], T[k + 2], t, N))] },
+      { h: 63.4, cells: [c(T[0], T[1], ['附件', '說明'], NC), ...[['生教組查核個人品', '德表現獎懲明細，', '依據學生銷過後計', '算'], ['訓育組查核各項', '幹部證明及服務', '學習手冊'], ['訓育組查核獎狀', '或證明書影本'], ['體育組查核體適能', '成績'], ['註冊組查核「本土', '語言認證證書」或', '「證書影本附處室', '核章者視同正本']].map((t, k) => c(T[k + 1], T[k + 2], t, N))] }]);
+    const title = `${opt.school || ''} ${opt.year}學年度桃連區高級中等學校免試入學 多元學習表現項目積分確認表(A14)`.trim();
+    return wPara(title, { al: 'c', sz: 23, pb: !first }) + '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="200" w:lineRule="exact"/></w:pPr></w:p>' + docxTable(bounds, rows) + '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>' + note + '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>';
+  }
+
+  function docxFiles(list, opt, formName) {
+    const pageFn = formName === 'A14' ? docxPageA14 : docxPage;
+    const body = list.map((x, i) => pageFn(x.r, x.o, opt, i === 0)).join('');
     const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
     const KAI = '<w:rFonts w:ascii="標楷體" w:eastAsia="標楷體" w:hAnsi="標楷體" w:cs="標楷體" w:hint="eastAsia"/>';
     return {
@@ -837,13 +910,12 @@ async function makePdf(list, name) {
 }
 // ---------- Word ----------
 async function makeDocx(list, name) {
-  if (form() === 'A14') { toast('A14 目前只提供 PDF'); return; }
   if ($('skipErr').checked) list = list.filter(r => !r.err.length);
   if (!list.length) { toast('沒有可產生的學生'); return; }
   const step = t => $('progTxt').textContent = t;
   try {
     step('產生 Word 檔中…');
-    const files = A02.docxFiles(list.map(r => ({ r, o: r.sc })), opts());
+    const files = A02.docxFiles(list.map(r => ({ r, o: r.sc })), opts(), form());
     const zip = new JSZip(); Object.entries(files).forEach(([k, v]) => zip.file(k, v));
     const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
     step(`完成：${list.length} 位學生，${(blob.size / 1024).toFixed(0)} KB（用 Word 開啟，字型為標楷體）`);

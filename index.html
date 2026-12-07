@@ -127,7 +127,7 @@ footer{font-size:13px;color:var(--mute)}
         <label class="chk"><input type="checkbox" id="onlyBad">只看有問題</label>
       </div>
       <div class="list"><table>
-        <thead><tr><th></th><th>班座</th><th>姓名</th><th class="n">適性</th><th class="n">多元</th><th class="n">會考</th></tr></thead>
+        <thead><tr><th></th><th>班座</th><th>姓名</th><th class="n">適性</th><th class="n">多元</th></tr></thead>
         <tbody id="tb"></tbody>
       </table></div>
       <details style="margin-top:10px"><summary>本工具的計分規則（116 學年度）</summary>
@@ -273,7 +273,7 @@ $('issues').onclick = e => { const d = e.target.closest('[data-k]'); if (!d) ret
 function filter() {
   const c = $('cls').value, q = $('q').value.trim(), bad = $('onlyBad').checked;
   view = rows.filter(r => (!c || r.cls === c) && (!q || r.name.includes(q) || r.sid.includes(q)) && (!bad || r.err.length || r.warnings.length));
-  $('tb').innerHTML = view.map((r, i) => `<tr data-i="${i}"><td><span class="dot${r.err.length ? ' e' : r.warnings.length ? ' w' : ''}"></span></td><td>${esc(r.cls)}${esc(r.seat)}</td><td>${esc(r.name)}</td><td class="n">${A02.fmt(r.sc.adapt)}</td><td class="n">${A02.fmt(r.sc.multi)}</td><td class="n">${A02.fmt(r.sc.exam)}</td></tr>`).join('')
+  $('tb').innerHTML = view.map((r, i) => `<tr data-i="${i}"><td><span class="dot${r.err.length ? ' e' : r.warnings.length ? ' w' : ''}"></span></td><td>${esc(r.cls)}${esc(r.seat)}</td><td>${esc(r.name)}</td><td class="n">${A02.fmt(r.sc.adapt)}</td><td class="n">${A02.fmt(r.sc.multi)}</td></tr>`).join('')
     || `<tr><td colspan="6" class="small">${rows.length ? '沒有符合條件的學生' : '匯入資料後會列在這裡'}</td></tr>`;
 }
 ['cls', 'q', 'onlyBad'].forEach(id => $(id).addEventListener('input', () => { filter(); show(view.length ? 0 : -1); }));

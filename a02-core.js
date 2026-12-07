@@ -185,7 +185,8 @@
     o.art = Math.min(5, r.art);
     o.fit = Math.min(6, r.fit);
     o.lang = Math.min(2, r.lang);
-    o.multi = Math.min(35, r1(o.bal + o.moral + o.serv + o.art + o.fit + o.lang));
+    o.multiRaw = r1(o.bal + o.moral + o.serv + o.art + o.fit + o.lang); // 多元學習表現總積分（未設上限）
+    o.multi = Math.min(35, o.multiRaw); // 採計分數（上限 35）
     o.adapt = r.gq + r.near; // 不含志願序與生涯規劃（隨選填志願而定）
     // 會考
     o.examPts = r.exam.map(v => v ? ({ 7: 6, 6: 6, 5: 6, 4: 4, 3: 4, 2: 4, 1: 2 })[EXAM[v]] : 0);
@@ -556,6 +557,40 @@
     };
   }
 
-  const api = { FORMAT, docxFiles, layoutA14, COLS, REG_ID, DISAB, STU_ID, GRAD, mapHeader, normalize, score, crossCheck, layout, checkTwId, fmt };
+  // ---------- A16_1 多元學習表現項目統計表（Excel，版面同系統匯出檔）----------
+  function a16Files(list, opt) {
+    const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const col = i => String.fromCharCode(65 + i);
+    const str = (ref, v, st) => `<c r="${ref}" t="inlineStr" s="${st}"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
+    const numc = (ref, v) => `<c r="${ref}" s="1"><v>${r1(v)}</v></c>`;
+    const title = `${opt.year}學年度桃連區高級中等學校免試入學 多元學習表現項目統計表(Excel)${opt.suffix ? ' ' + opt.suffix : ''}`;
+    const head = ['學校名稱', '班級', '座號', '姓名', '均衡學習', '品德表現', '服務表現', '才藝表現', '體適能', '本土語言認證', '多元學習表現總積分', '多元學習表現採計分數'];
+    const rows = [`<row r="1">${str('A1', title, 2)}${head.slice(1).map((_, i) => `<c r="${col(i + 1)}1" s="2"/>`).join('')}</row>`,
+      `<row r="2">${head.map((h, i) => str(col(i) + '2', h, 3)).join('')}</row>`];
+    list.forEach(({ r, o }, k) => {
+      const n = k + 3;
+      rows.push(`<row r="${n}">${str('A' + n, opt.school || '', 1)}${str('B' + n, r.cls, 1)}${str('C' + n, r.seat, 1)}${str('D' + n, r.name, 1)}`
+        + [o.bal, o.moral, o.serv, o.art, o.fit, o.lang, o.multiRaw, o.multi].map((v, i) => numc(col(i + 4) + n, v)).join('') + '</row>');
+    });
+    const W = [15.66, 9.11, 9.11, 20, 10.89, 9.11, 9.11, 9.11, 9.11, 15.66, 22.66, 25.11];
+    const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    const MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    return {
+      '[Content_Types].xml': `${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
+      '_rels/.rels': `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+      'xl/_rels/workbook.xml.rels': `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL}/styles" Target="styles.xml"/></Relationships>`,
+      'xl/workbook.xml': `${X}<workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets><sheet name="工作表1" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      'xl/styles.xml': `${X}<styleSheet xmlns="${MAIN}"><fonts count="1"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts>`
+        + `<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFB7DEE8"/><bgColor indexed="64"/></patternFill></fill></fills>`
+        + `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border></borders>`
+        + `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>`
+        + `<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>`
+        + `<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>`
+        + `<xf numFmtId="0" fontId="0" fillId="2" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
+      'xl/worksheets/sheet1.xml': `${X}<worksheet xmlns="${MAIN}" xmlns:r="${REL}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${W.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.join('')}</sheetData><mergeCells count="1"><mergeCell ref="A1:L1"/></mergeCells><pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>`
+    };
+  }
+
+  const api = { FORMAT, a16Files, docxFiles, layoutA14, COLS, REG_ID, DISAB, STU_ID, GRAD, mapHeader, normalize, score, crossCheck, layout, checkTwId, fmt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.A02 = api;
 })(this);

@@ -137,7 +137,6 @@ footer{font-size:13px;color:var(--mute)}
           <li>品德表現：無記過且警告 ≤ 2 支得 6 分；功過相抵後獎勵（大功 4.5、小功 1.5、嘉獎 0.5，大功＝3 小功＝9 嘉獎）上限 6；合計上限 10。</li>
           <li>服務表現：幹部上限 4；志願服務每滿 1 小時 0.3 分（未滿 1 小時不計）；合計上限 10。</li>
           <li>才藝上限 5、體適能 6／0、本土語言 2／0；多元學習表現合計上限 35。</li>
-          <li>會考（選填欄「會考國文…寫作測驗」）：精熟 6、基礎 4、待加強 2；寫作 4–6 級 3 分、2–3 級 2 分、1 級 1 分。</li>
         </ul>
       </details>
     </div>
@@ -160,6 +159,7 @@ footer{font-size:13px;color:var(--mute)}
       <button id="pdfCls" disabled>下載目前班級</button>
       <button id="pdfOne" disabled>下載這一位</button>
       <button id="dlMiss" disabled hidden>下載缺字學生 (Word)</button>
+      <button id="a16Out" disabled>下載 A16_1 多元學習表現項目統計表 (Excel)</button>
       <button id="xlsOut" disabled>下載積分總表 (xlsx)</button>
     </div>
     <label class="chk" style="margin-top:8px"><input type="checkbox" id="skipErr">有「錯誤」的學生不產生 PDF</label>
@@ -240,7 +240,7 @@ async function load(aoa, label) {
     $('issues').innerHTML = `<div><span class="tagE">表頭</span>請改用 116 學年度桃連區系統的「${esc(A02.FORMAT)}」（可按「下載空白匯入範本」），欄名、順序、欄數都要完全相同，才能確保資料也能匯入桃連區系統：</div>`
       + m.bad.slice(0, 80).map(x => `<div><span class="tagE">表頭</span>${esc(x)}</div>`).join('') + (m.bad.length > 80 ? `<div class="small">…另有 ${m.bad.length - 80} 處</div>` : '');
     $('cls').innerHTML = '<option value="">全部班級</option>';
-    ['pdfAll', 'pdfCls', 'pdfOne', 'xlsOut', 'dlIssues'].forEach(id => $(id).disabled = true); $('dlMiss').hidden = true;
+    ['pdfAll', 'pdfCls', 'pdfOne', 'a16Out', 'xlsOut', 'dlIssues'].forEach(id => $(id).disabled = true); $('dlMiss').hidden = true;
     filter(); show(-1); return;
   }
   const body = aoa.slice(hi + 1).map((r, i) => [r, hi + i + 2]).filter(([r]) => r.some(c => String(c).trim() !== ''));
@@ -263,7 +263,7 @@ async function load(aoa, label) {
     : '<div class="small" style="color:var(--teal)">全部欄位檢核通過。</div>');
   const classes = [...new Set(rows.map(r => r.cls))].sort();
   $('cls').innerHTML = '<option value="">全部班級</option>' + classes.map(c => `<option value="${esc(c)}">${esc(c)} 班</option>`).join('');
-  ['pdfAll', 'pdfCls', 'pdfOne', 'xlsOut', 'dlIssues'].forEach(id => $(id).disabled = !rows.length);
+  ['pdfAll', 'pdfCls', 'pdfOne', 'a16Out', 'xlsOut', 'dlIssues'].forEach(id => $(id).disabled = !rows.length);
   const nm = rows.filter(r => r.missing).length; $('dlMiss').hidden = !nm; $('dlMiss').disabled = !nm; $('dlMiss').textContent = `下載缺字學生 ${nm} 位 (Word)`;
   filter(); show(view.length ? 0 : -1);
 }
@@ -366,6 +366,15 @@ $('pdfOne').onclick = () => { const r = view[cur]; if (r) make([r], `${tag()}_${
 $('dlMiss').onclick = () => makeDocx(rows.filter(r => r.missing), `${tag()}_缺字學生.docx`);
 
 // ---------- 匯出表格 ----------
+$('a16Out').onclick = async () => {
+  let list = rows; if ($('skipErr').checked) list = list.filter(r => !r.err.length);
+  if (!list.length) { toast('沒有可產生的學生'); return; }
+  if (!opts().school) toast('提醒：尚未填「學校名稱」，學校名稱欄會是空白');
+  const zip = new JSZip(); Object.entries(A02.a16Files(list.map(r => ({ r, o: r.sc })), opts())).forEach(([k, v]) => zip.file(k, v));
+  const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  $('progTxt').textContent = `完成：A16_1 統計表 ${list.length} 位學生`;
+  await saveFile(`${opts().year}_A16_1_多元學習表現項目統計表.xlsx`, blob);
+};
 $('xlsOut').onclick = () => {
   const hdr = ['班級', '座號', '學號', '姓名', '畢業資格', '就近入學', '適性輔導小計(不含志願序/生涯)', '均衡學習', '品德表現', '服務表現', '才藝表現', '體適能', '本土語言', '多元學習表現', '會考', '合計(不含志願序/生涯)', '錯誤', '提醒'];
   const data = rows.map(r => { const s = r.sc; return [r.cls, r.seat, r.sid, r.name, r.gq, r.near, s.adapt, s.bal, s.moral, s.serv, s.art, s.fit, s.lang, s.multi, s.exam, s.total, r.err.map(x => x.m).join('；'), r.warnings.map(x => x.m).join('；')]; });

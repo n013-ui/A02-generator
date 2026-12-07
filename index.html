@@ -339,13 +339,12 @@ async function makePdf(list, name) {
 }
 // ---------- Word ----------
 async function makeDocx(list, name) {
-  if (form() === 'A14') { toast('A14 目前只提供 PDF'); return; }
   if ($('skipErr').checked) list = list.filter(r => !r.err.length);
   if (!list.length) { toast('沒有可產生的學生'); return; }
   const step = t => $('progTxt').textContent = t;
   try {
     step('產生 Word 檔中…');
-    const files = A02.docxFiles(list.map(r => ({ r, o: r.sc })), opts());
+    const files = A02.docxFiles(list.map(r => ({ r, o: r.sc })), opts(), form());
     const zip = new JSZip(); Object.entries(files).forEach(([k, v]) => zip.file(k, v));
     const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
     step(`完成：${list.length} 位學生，${(blob.size / 1024).toFixed(0)} KB（用 Word 開啟，字型為標楷體）`);

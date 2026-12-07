@@ -223,6 +223,8 @@ async function readFile(f) {
     const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
     const name = wb.SheetNames.find(n => /student/i.test(n)) || wb.SheetNames[0];
     const aoa = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: '' });
+    const shown = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: false, defval: '' });
+    aoa.forEach((r, i) => { r.txt = shown[i]; });
     isDemo = false;
     load(aoa, `${f.name}（工作表：${name}）`);
   } catch (e) { toast('讀不到這個檔案：' + e.message); }

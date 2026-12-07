@@ -140,8 +140,9 @@
     const pick = (k, allowed) => { const v = s(g(k)); if (!allowed.includes(v)) { E(k, `${k}只能填 ${allowed.join('/')}（目前：「${v}」）`); return 0; } return +v; };
     const cnt = k => { const v = s(g(k)); if (v === '') { E(k, `${k}空白，沒有請填 0`); return 0; } if (!isInt(v)) { E(k, `${k}須為 0 以上整數（目前：「${v}」）`); return 0; } return +v; };
     r.gq = pick('畢業資格', ['0', '2', '6']);
-    if (r.gstat === '1' && r.gq !== 6) W('畢業資格', '畢業狀態為「畢業」但畢業資格不是 6 分');
-    if (r.gstat === '2' && r.gq !== 2) W('畢業資格', '畢業狀態為「修業」但畢業資格不是 2 分');
+    { const need = { '1': 6, '2': 2, '0': 0 }[r.gstat], gqRaw = s(g('畢業資格'));
+      if (need !== undefined && ['0', '2', '6'].includes(gqRaw) && r.gq !== need)
+        E('畢業資格', `畢業狀態為「${GRAD[r.gstat]}」，畢業資格應為 ${need} 分（目前：${r.gq} 分）`); }
     r.near = pick('就近入學', ['0', '5']);
     r.dom = ['健康與體育', '藝術', '綜合活動', '科技'].map(k => pick(k, ['0', '1']));
     r.bigD = cnt('大過支數'); r.smD = cnt('小過支數'); r.warn = cnt('警告支數');

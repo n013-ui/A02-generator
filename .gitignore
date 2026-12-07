@@ -1,0 +1,8 @@
+gas/.clasp.json
+_test/
+*.xlsx
+*.xls
+*.csv
+*.pdf
+*.docx
+__pycache__/

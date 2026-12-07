@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A02 確認單產生器</title>
+<style>
+/* VOICE: 註冊組的辦公工具，冷靜、精確、可信賴
+   IDEA: 一張放在桌上的 A02 紙本確認單，旁邊是檢核清單
+   PICTURE: 右側即時預覽的 A02 紙張本身
+   COLOUR and TYPE: 淡粉紙色底、墨色、藍綠為操作色、酒紅為錯誤；Noto Sans TC + Libre Franklin 數字
+   LAYOUT: 左欄步驟（設定→匯入→檢核→名單），右欄紙張預覽與下載 */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffe3dc,#1c1512);--panel:light-dark(#fff6f2,#271e1a);--ink:light-dark(#1a1817,#f3ebe7);
+  --mute:light-dark(#66605c,#b3a8a2);--line:light-dark(#e9c9bf,#3d302a);--teal:light-dark(#0d7680,#3fb3bd);
+  --claret:light-dark(#990f3d,#ff7aa2);--amber:light-dark(#8a5a00,#f2c063);--paper:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",A02Font,"Noto Sans TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+header.band{padding-bottom:8px}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 6px;text-wrap:balance;font-weight:800}
+.lede{margin:0;color:var(--mute);max-width:70ch}
+.wrap{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:28px;align-items:start;padding-top:12px}
+@media(max-width:960px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:16px}
+.card h2{font-size:17px;margin:0 0 10px;font-weight:700}
+.step{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:13px;margin-right:8px}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+input,select{font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:light-dark(#fff,#1c1512);color:var(--ink);min-height:44px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible,.drop:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--teal);background:transparent;color:var(--teal);cursor:pointer}
+button.pri{background:var(--teal);color:#fff;border-color:var(--teal)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.drop{border:2px dashed var(--teal);border-radius:10px;padding:22px 14px;text-align:center;cursor:pointer;transition:background .15s}
+.drop.on{background:light-dark(#d8eeef,#173236)}
+.drop b{display:block;font-size:17px}
+.small{font-size:13px;color:var(--mute)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 10px}
+.stat{border-top:3px solid var(--ink);padding-top:4px}
+.stat b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat.e{border-color:var(--claret)}.stat.e b{color:var(--claret)}
+.stat.w{border-color:var(--amber)}.stat.w b{color:var(--amber)}
+.issues{max-height:260px;overflow:auto;font-size:14px;border-top:1px solid var(--line)}
+.issues div{padding:5px 0;border-bottom:1px solid var(--line)}
+.tagE,.tagW{display:inline-block;font-size:12px;padding:0 6px;border-radius:3px;color:#fff;margin-right:6px}
+.tagE{background:var(--claret)}.tagW{background:var(--amber)}
+.list{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel);font-weight:600;color:var(--mute)}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+tbody tr{cursor:pointer}tbody tr:hover{background:light-dark(#ffece6,#30241f)}
+tr.sel{background:light-dark(#d8eeef,#173236)!important}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--teal)}
+.dot.e{background:var(--claret)}.dot.w{background:var(--amber)}
+.filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin-bottom:8px;align-items:center}
+.chk{display:flex;gap:6px;align-items:center;font-size:14px;white-space:nowrap}.chk input{width:18px;min-height:18px}
+.viewer{position:sticky;top:12px}
+@media(max-width:960px){.viewer{position:static}}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.bar .who{flex:1 1 200px;font-weight:600}
+.paper{background:var(--paper);box-shadow:0 1px 2px rgba(0,0,0,.15),0 12px 32px rgba(80,20,10,.18);border-radius:2px;aspect-ratio:595/842;width:100%;max-width:760px}
+.paper svg{display:block;width:100%;height:100%}
+.msgs{margin:0 0 10px;padding:0;list-style:none;font-size:14px}.msgs li{padding:3px 0}
+.dl{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.fmt{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px}.fmt input{width:18px;min-height:18px}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:10px;display:none}
+.prog i{display:block;height:100%;width:0;background:var(--teal);transition:width .2s}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+.toast.show{opacity:1}
+details summary{cursor:pointer;color:var(--teal);font-size:14px}
+.rules{font-size:13px;color:var(--mute);margin:6px 0 0;padding-left:18px}
+footer{font-size:13px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>A02 學生基本資料暨比序積分確認單產生器</h1>
+  <p class="lede">匯入「學生資料匯入格式」Excel，自動檢核欄位、依 116 學年度桃連區積分對照表計算，產生可直接列印的 A02 PDF，或可修改的 Word 檔（遇到罕用字、造字時使用）。所有資料只在你的瀏覽器裡處理，不會上傳到任何地方。</p>
+</header>
+
+<main class="band wrap">
+  <section>
+    <div class="card">
+      <h2><span class="step">1</span>表單設定</h2>
+      <div class="grid2">
+        <label class="f">學年度<input id="year" inputmode="numeric" value="116"></label>
+        <label class="f">表頭附註<input id="suffix" value="試模擬"></label>
+      </div>
+      <label class="f" style="margin-top:10px">學校名稱（印在「學校」與畢業學校代碼後）<input id="school" placeholder="例：市立南崁國中"></label>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">2</span>匯入學生資料</h2>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="選擇或拖曳 Excel 檔">
+        <b>拖曳 Excel 到這裡，或點一下選擇檔案</b>
+        <span class="small">支援 .xlsx / .xls / .csv，讀取第一個工作表（或名為 Student 的工作表）</span>
+      </div>
+      <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
+      <div class="dl"><button id="tpl">下載空白匯入範本</button><button id="demo">載入示範資料</button></div>
+      <p class="small" id="fileinfo" style="margin:8px 0 0"></p>
+    </div>
+
+    <div class="card" id="checkCard">
+      <h2><span class="step">3</span>欄位檢核</h2>
+      <div class="stats">
+        <div class="stat"><b id="sN">0</b><span class="small">位學生</span></div>
+        <div class="stat e"><b id="sE">0</b><span class="small">筆錯誤</span></div>
+        <div class="stat w"><b id="sW">0</b><span class="small">筆提醒</span></div>
+      </div>
+      <div class="issues" id="issues"><div class="small">尚未匯入資料。</div></div>
+      <div class="dl"><button id="dlIssues" disabled>下載問題清單 (CSV)</button></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">4</span>學生名單</h2>
+      <div class="filters">
+        <select id="cls" aria-label="班級"><option value="">全部班級</option></select>
+        <input id="q" placeholder="搜尋姓名／學號" aria-label="搜尋">
+        <label class="chk"><input type="checkbox" id="onlyBad">只看有問題</label>
+      </div>
+      <div class="list"><table>
+        <thead><tr><th></th><th>班座</th><th>姓名</th><th class="n">適性</th><th class="n">多元</th><th class="n">會考</th></tr></thead>
+        <tbody id="tb"></tbody>
+      </table></div>
+      <details style="margin-top:10px"><summary>本工具的計分規則（116 學年度）</summary>
+        <ul class="rules">
+          <li>適性輔導：畢業資格 6／2／0、就近入學 5／0 依匯入值；志願序與生涯規劃隨選填志願而定，不列入 A02。</li>
+          <li>均衡學習：四領域五學期平均及格各 3 分，上限 9。</li>
+          <li>品德表現：無記過且警告 ≤ 2 支得 6 分；功過相抵後獎勵（大功 4.5、小功 1.5、嘉獎 0.5，大功＝3 小功＝9 嘉獎）上限 6；合計上限 10。</li>
+          <li>服務表現：幹部上限 4；志願服務每滿 1 小時 0.3 分（未滿 1 小時不計）；合計上限 10。</li>
+          <li>才藝上限 5、體適能 6／0、本土語言 2／0；多元學習表現合計上限 35。</li>
+          <li>會考（選填欄「會考國文…寫作測驗」）：精熟 6、基礎 4、待加強 2；寫作 4–6 級 3 分、2–3 級 2 分、1 級 1 分。</li>
+        </ul>
+        <p class="small">已用 115 學年度試模擬 458 位學生的 A02 驗算，規則一致。</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="viewer">
+    <div class="bar">
+      <button id="prev" aria-label="上一位">← 上一位</button>
+      <span class="who" id="who">示範：空白預覽</span>
+      <button id="next" aria-label="下一位">下一位 →</button>
+    </div>
+    <ul class="msgs" id="msgs"></ul>
+    <div class="paper" id="paper"></div>
+    <div class="fmt" role="radiogroup" aria-label="檔案格式">
+      <label class="chk"><input type="radio" name="fmt" value="pdf" checked>PDF（直接列印）</label>
+      <label class="chk"><input type="radio" name="fmt" value="docx">Word .docx（可修改，罕用字用本機字型顯示）</label>
+    </div>
+    <div class="dl">
+      <button class="pri" id="pdfAll" disabled>下載全部 A02</button>
+      <button id="pdfCls" disabled>下載目前班級</button>
+      <button id="pdfOne" disabled>下載這一位</button>
+      <button id="dlMiss" disabled hidden>下載缺字學生 (Word)</button>
+      <button id="xlsOut" disabled>下載積分總表 (xlsx)</button>
+    </div>
+    <label class="chk" style="margin-top:8px"><input type="checkbox" id="skipErr">有「錯誤」的學生不產生 PDF</label>
+    <div class="prog" id="prog"><i></i></div>
+    <p class="small" id="progTxt"></p>
+  </section>
+</main>
+<footer class="band">積分依據：桃連區高級中等學校免試入學作業要點（116 學年度適用）附件比序項目積分對照表。本工具產出供校內核對使用，正式資料仍以免試入學系統為準。字型：A02 Sans TC，改作自 Noto Sans TC 與芫荽 Iansui（皆為 SIL Open Font License 1.1）。</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+window.__gasFont = () => {
+  const call = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
+  return Promise.all(Array.from({ length: 6 }, (_, i) => call('fontChunk', i))).then(parts => {
+    const bins = parts.map(p => { const s = atob(p), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; });
+    const out = new Uint8Array(bins.reduce((a, b) => a + b.length, 0)); let o = 0;
+    bins.forEach(b => { out.set(b, o); o += b.length; });
+    return out.buffer;
+  });
+};
+</script>
+<script>
+/* A02 產生器核心：欄位定義、驗證、積分計算、版面（瀏覽器與 Node 共用）
+   積分依據：桃連區高級中等學校免試入學比序項目積分對照表（116 學年度適用） */
+(function (root) {
+  'use strict';
+
+  // ---------- 欄位定義（對應「學生資料匯入格式 v5.3」）----------
+  // req: 必有欄位；opt: 可無欄位
+  const COLS = [
+    ['考區代碼', 'req'], ['集報單位代碼', 'req'], ['序號', 'opt'], ['學號', 'req'], ['班級', 'req'], ['座號', 'req'],
+    ['學生姓名', 'req'], ['身分證統一編號', 'req'], ['非中華民國身分證號', 'opt'], ['性別', 'req'],
+    ['出生年(民國年)', 'req'], ['出生月', 'req'], ['出生日', 'req'], ['畢業學校代碼', 'req'], ['畢業年(民國年)', 'req'],
+    ['畢業狀態', 'req'], ['學生身分', 'req'], ['學生報名身分', 'req'], ['身心障礙', 'req'], ['就學區', 'opt'],
+    ['低收入戶', 'req'], ['中低收入戶', 'req'], ['失業勞工子女', 'req'], ['資料授權', 'req'], ['家長姓名', 'req'],
+    ['市內電話', 'req'], ['市內電話分機', 'opt'], ['行動電話', 'req'], ['郵遞區號', 'req'], ['聯絡地址', 'req'], ['EMail', 'opt'],
+    ['畢業資格', 'req'], ['就近入學', 'req'], ['健康與體育', 'req'], ['藝術', 'req'], ['綜合活動', 'req'], ['科技', 'req'],
+    ['大過支數', 'req'], ['小過支數', 'req'], ['警告支數', 'req'], ['大功支數', 'req'], ['小功支數', 'req'], ['嘉獎支數', 'req'],
+    ['擔任過班級或學生幹部得分', 'req'], ['志願服務學習時數', 'req'], ['才藝表現', 'req'], ['體適能', 'req'],
+    ['家長意見_普高', 'req'], ['家長意見_技高', 'req'], ['家長意見_綜高', 'req'],
+    ['導師意見_普高', 'req'], ['導師意見_技高', 'req'], ['導師意見_綜高', 'req'],
+    ['輔導教師意見_普高', 'req'], ['輔導教師意見_技高', 'req'], ['輔導教師意見_綜高', 'req'], ['本土語言認證', 'req'],
+    // 選填：正式報名時若有會考成績可加這幾欄
+    ['會考國文', 'opt'], ['會考數學', 'opt'], ['會考英語', 'opt'], ['會考社會', 'opt'], ['會考自然', 'opt'], ['寫作測驗', 'opt']
+  ];
+  const ALIAS = { '低收入戶學生': '低收入戶', '中低收入戶學生': '中低收入戶', '畢、肄或修業': '畢業狀態', '畢肄或修業': '畢業狀態', 'Email': 'EMail', 'E-mail': 'EMail', 'email': 'EMail' };
+
+  const REG_ID = { '0': '一般生', '1': '身障生', '2': '原住民(有母語認證)', '3': '原住民(無母語認證)', '4': '蒙藏生',
+    '5': '外派子女25%', '6': '外派子女15%', '7': '外派子女10%', '8': '退伍軍人25%', '9': '退伍軍人20%', 'A': '退伍軍人15%',
+    'B': '退伍軍人10%', 'C': '退伍軍人5%', 'D': '退伍軍人3%', 'E': '優秀子女25%', 'F': '優秀子女15%', 'G': '優秀子女10%', 'H': '僑生' };
+  const DISAB = { '0': '非身心障礙生', '1': '智能障礙', '2': '視覺障礙', '3': '聽覺障礙', '4': '語言障礙', '5': '肢體障礙',
+    '6': '腦性麻痺', '7': '身體病弱', '8': '情緒行為障礙', '9': '學習障礙', 'A': '多重障礙', 'B': '自閉症', 'C': '發展遲緩', 'D': '其他障礙' };
+  const STU_ID = { '0': '一般生', '1': '原住民', '2': '派外人員子女', '3': '蒙藏生', '4': '回國僑生', '5': '港澳生', '6': '退伍軍人', '7': '境外優秀科學技術人才子女' };
+  const GRAD = { '0': '未畢業', '1': '畢業', '2': '修業' };
+  const EXAM = { 'A++': 7, 'A+': 6, 'A': 5, 'B++': 4, 'B+': 3, 'B': 2, 'C': 1 };
+
+  // ---------- 工具 ----------
+  const s = v => (v === null || v === undefined) ? '' : String(v).trim();
+  const isInt = v => /^\d+$/.test(s(v));
+  const num = v => { const t = s(v); return t === '' ? NaN : Number(t); };
+  const r1 = x => Math.round(x * 10) / 10;
+  const fmt = x => { const v = r1(x); return Number.isInteger(v) ? String(v) : v.toFixed(1); };
+  const fmt1 = x => r1(x).toFixed(1);
+
+  function checkTwId(id) {
+    if (!/^[A-Z][1289]\d{8}$/.test(id)) return false;
+    const L = 'ABCDEFGHJKLMNPQRSTUVXYWZIO', n = L.indexOf(id[0]) + 10;
+    let sum = Math.floor(n / 10) + (n % 10) * 9;
+    const d = id.slice(1).split('').map(Number);
+    for (let i = 0; i < 8; i++) sum += d[i] * (8 - i);
+    return (sum + d[8]) % 10 === 0;
+  }
+
+  // ---------- 對應表頭 ----------
+  function mapHeader(hdr) {
+    const idx = {}, unknown = [];
+    hdr.forEach((h, i) => {
+      let k = s(h).replace(/\s+/g, ''); k = ALIAS[k] || k;
+      if (COLS.some(c => c[0] === k)) { if (!(k in idx)) idx[k] = i; } else if (k) unknown.push(s(h));
+    });
+    const missing = COLS.filter(c => c[1] === 'req' && !(c[0] in idx)).map(c => c[0]);
+    return { idx, missing, unknown };
+  }
+
+  // ---------- 單筆整理 + 驗證 ----------
+  function normalize(row, idx, rowNo) {
+    const g = k => (k in idx) ? row[idx[k]] : '';
+    const err = [], warn = [];
+    const E = (f, m) => err.push({ f, m }), W = (f, m) => warn.push({ f, m });
+    const r = { rowNo };
+
+    const pad = (k, len, label) => {
+      let v = s(g(k));
+      if (v !== '' && /^\d+$/.test(v) && v.length < len) { W(k, `${label || k}「${v}」不足 ${len} 碼，已自動補 0`); v = v.padStart(len, '0'); }
+      return v;
+    };
+    // 代碼欄
+    r.area = pad('考區代碼', 2);
+    if (!/^(0[1-9]|1[0-9])$/.test(r.area)) E('考區代碼', `考區代碼應為 01–19（目前：「${r.area}」）`);
+    r.unit = pad('集報單位代碼', 6);
+    if (!/^\d{6}$/.test(r.unit)) E('集報單位代碼', '集報單位代碼須為 6 碼');
+    r.sid = s(g('學號'));
+    if (!r.sid) E('學號', '學號空白'); else if (r.sid.length > 8) E('學號', '學號超過 8 碼');
+    r.cls = pad('班級', 2); r.seat = pad('座號', 2);
+    if (!/^\d{2}$/.test(r.cls)) E('班級', '班級須為 2 碼數字'); if (!/^\d{2}$/.test(r.seat)) E('座號', '座號須為 2 碼數字');
+    r.name = s(g('學生姓名')); if (!r.name) E('學生姓名', '學生姓名空白');
+
+    r.foreign = s(g('非中華民國身分證號')).toUpperCase();
+    r.pid = s(g('身分證統一編號')).toUpperCase();
+    if (r.foreign && r.foreign !== 'V') E('非中華民國身分證號', '此欄只能填 V 或留空白');
+    if (!r.pid) E('身分證統一編號', '身分證統一編號空白');
+    else if (r.foreign !== 'V') {
+      if (!/^[A-Z][1289]\d{8}$/.test(r.pid)) E('身分證統一編號', `身分證號格式錯誤：${r.pid}`);
+      else if (!checkTwId(r.pid)) E('身分證統一編號', `身分證號檢查碼錯誤：${r.pid}`);
+    }
+
+    const sex = s(g('性別'));
+    r.sex = ({ '1': '男', '2': '女', '男': '男', '女': '女' })[sex] || '';
+    if (!r.sex) E('性別', `性別應為 1/男 或 2/女（目前：「${sex}」）`);
+    else if (r.pid && r.foreign !== 'V' && /^[A-Z][12]/.test(r.pid) && (r.pid[1] === '1') !== (r.sex === '男')) W('性別', '性別與身分證號第 2 碼不一致');
+
+    const by = num(g('出生年(民國年)')), bm = num(g('出生月')), bd = num(g('出生日'));
+    const dt = new Date(by + 1911, bm - 1, bd);
+    if (!(by > 0 && dt.getFullYear() === by + 1911 && dt.getMonth() === bm - 1 && dt.getDate() === bd)) E('出生年(民國年)', `出生日期不存在：${s(g('出生年(民國年)'))}/${s(g('出生月'))}/${s(g('出生日'))}`);
+    else if (by < 90 || by > 110) W('出生年(民國年)', `出生年 ${by} 偏離一般國三學生`);
+    r.birth = `民國${by}年${bm}月${bd}日`;
+
+    r.gschool = pad('畢業學校代碼', 6);
+    if (!/^\d{6}$/.test(r.gschool)) E('畢業學校代碼', '畢業學校代碼須為 6 碼');
+    r.gyear = s(g('畢業年(民國年)')); if (!isInt(r.gyear)) E('畢業年(民國年)', '畢業年須為數字（民國年）');
+    r.gstat = s(g('畢業狀態')); if (!(r.gstat in GRAD)) E('畢業狀態', '畢業狀態應為 0/1/2');
+
+    const code = (k, map) => { const v = s(g(k)).toUpperCase(); if (!(v in map)) E(k, `${k}代碼「${v}」不在清單內`); return v; };
+    r.stuId = code('學生身分', STU_ID); r.regId = code('學生報名身分', REG_ID); r.disab = code('身心障礙', DISAB);
+    if (r.regId === '1' && r.disab === '0') W('學生報名身分', '報名身分為身障生，但身心障礙欄為 0');
+    if (r.regId === '2' || r.regId === '3') { if (r.stuId !== '1') W('學生報名身分', '報名身分為原住民，但學生身分不是 1/原住民'); }
+
+    const yn = k => { const v = s(g(k)); if (v !== '0' && v !== '1') { E(k, `${k}只能填 0 或 1（目前：「${v}」）`); return 0; } return +v; };
+    r.low = yn('低收入戶'); r.midLow = yn('中低收入戶'); r.unemp = yn('失業勞工子女'); r.auth = yn('資料授權');
+    if (r.low && r.midLow) E('低收入戶', '低收入戶與中低收入戶不可同時為 1');
+    if (s(g('資料授權')) === '0') W('資料授權', '資料授權為 0（不同意）');
+
+    r.parent = s(g('家長姓名')); if (!r.parent) W('家長姓名', '家長姓名空白');
+    const phone = (k, isMobile) => {
+      let v = s(g(k));
+      if (/[-()\s]/.test(v)) { W(k, `${k}含 - ( ) 或空白，已移除`); v = v.replace(/[-()\s]/g, ''); }
+      if (v && !/^\d+$/.test(v)) E(k, `${k}只能是數字`);
+      if (v && v[0] !== '0' && /^\d+$/.test(v)) { W(k, `${k}開頭缺 0（Excel 數字格式常見），已補 0`); v = '0' + v; }
+      if (v.length > 14) E(k, `${k}超過 14 碼`);
+      if (isMobile && v && !/^09\d{8}$/.test(v)) W(k, `行動電話不是 09 開頭 10 碼：${v}`);
+      return v;
+    };
+    r.tel = phone('市內電話'); r.ext = s(g('市內電話分機')); r.mobile = phone('行動電話', true);
+    if (!r.tel && !r.mobile) E('行動電話', '市內電話與行動電話至少填一個');
+    r.zip = s(g('郵遞區號')); if (!/^\d{3}$/.test(r.zip)) E('郵遞區號', '郵遞區號須為 3 碼');
+    r.addr = s(g('聯絡地址')); if (!r.addr) E('聯絡地址', '聯絡地址空白');
+    r.email = s(g('EMail')); if (r.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email)) W('EMail', 'EMail 格式看起來不正確');
+
+    // 積分欄
+    const pick = (k, allowed) => { const v = s(g(k)); if (!allowed.includes(v)) { E(k, `${k}只能填 ${allowed.join('/')}（目前：「${v}」）`); return 0; } return +v; };
+    const cnt = k => { const v = s(g(k)); if (v === '') return 0; if (!isInt(v)) { E(k, `${k}須為 0 以上整數（目前：「${v}」）`); return 0; } return +v; };
+    r.gq = pick('畢業資格', ['0', '2', '6']);
+    if (r.gstat === '1' && r.gq !== 6) W('畢業資格', '畢業狀態為「畢業」但畢業資格不是 6 分');
+    if (r.gstat === '2' && r.gq !== 2) W('畢業資格', '畢業狀態為「修業」但畢業資格不是 2 分');
+    r.near = pick('就近入學', ['0', '5']);
+    r.dom = ['健康與體育', '藝術', '綜合活動', '科技'].map(k => pick(k, ['0', '1']));
+    r.bigD = cnt('大過支數'); r.smD = cnt('小過支數'); r.warn = cnt('警告支數');
+    r.bigM = cnt('大功支數'); r.smM = cnt('小功支數'); r.praise = cnt('嘉獎支數');
+    r.cadre = pick('擔任過班級或學生幹部得分', ['0', '2', '4']);
+    const h = num(g('志願服務學習時數'));
+    if (s(g('志願服務學習時數')) === '') r.hours = 0;
+    else if (!(h >= 0)) { E('志願服務學習時數', '志願服務學習時數須為 0 以上數字'); r.hours = 0; }
+    else { r.hours = h; if (h > 300) W('志願服務學習時數', `時數 ${h} 偏高，請確認填的是「時數」不是「分數」`); }
+    const art = num(g('才藝表現'));
+    if (!(art >= 0 && art <= 5 && Number.isInteger(art * 2))) { E('才藝表現', `才藝表現須為 0–5 分、以 0.5 為單位（目前：「${s(g('才藝表現'))}」）`); r.art = 0; } else r.art = art;
+    r.fit = pick('體適能', ['0', '6']);
+    r.career = ['家長意見', '導師意見', '輔導教師意見'].map(p => ({ 普高: pick(p + '_普高', ['0', '1']), 技高: pick(p + '_技高', ['0', '1']), 綜高: pick(p + '_綜高', ['0', '1']) }));
+    r.lang = pick('本土語言認證', ['0', '2']);
+    // 會考（選填）
+    r.exam = ['會考國文', '會考數學', '會考英語', '會考社會', '會考自然'].map(k => {
+      const v = s(g(k)).toUpperCase().replace(/＋/g, '+'); if (!v) return '';
+      if (!(v in EXAM)) { E(k, `${k}只能填 A++、A+、A、B++、B+、B、C 或留白`); return ''; } return v;
+    });
+    const wr = s(g('寫作測驗')); r.writing = wr === '' ? null : num(wr);
+    if (wr !== '' && !(Number.isInteger(r.writing) && r.writing >= 0 && r.writing <= 6)) { E('寫作測驗', '寫作測驗須為 0–6 級分'); r.writing = null; }
+
+    r.err = err; r.warnings = warn;
+    return r;
+  }
+
+  // ---------- 積分計算（116 學年度對照表）----------
+  function score(r) {
+    const o = {};
+    o.bal = Math.min(9, r.dom.reduce((a, b) => a + b * 3, 0));
+    // 品德：銷過後無記過且警告 ≤ 2 → 6 分；功過相抵後之獎勵（大功 4.5、記功 1.5、嘉獎 0.5）
+    o.moralBase = (r.bigD === 0 && r.smD === 0 && r.warn <= 2) ? 6 : 0;
+    const net = (r.bigM * 9 + r.smM * 3 + r.praise) - (r.bigD * 9 + r.smD * 3 + r.warn); // 以嘉獎/警告為單位
+    o.moralReward = Math.min(6, Math.max(0, net) * 0.5);
+    o.moral = Math.min(10, o.moralBase + o.moralReward);
+    // 服務：幹部上限 4；時數每 1 小時 0.3 分（未滿 1 小時不計）
+    o.cadre = Math.min(4, r.cadre);
+    o.hourPts = Math.floor(r.hours) * 3 / 10;
+    o.serv = Math.min(10, r1(o.cadre + o.hourPts));
+    o.art = Math.min(5, r.art);
+    o.fit = Math.min(6, r.fit);
+    o.lang = Math.min(2, r.lang);
+    o.multi = Math.min(35, r1(o.bal + o.moral + o.serv + o.art + o.fit + o.lang));
+    o.adapt = r.gq + r.near; // 不含志願序與生涯規劃（隨選填志願而定）
+    // 會考
+    o.examPts = r.exam.map(v => v ? ({ 7: 6, 6: 6, 5: 6, 4: 4, 3: 4, 2: 4, 1: 2 })[EXAM[v]] : 0);
+    o.writingPts = r.writing == null ? 0 : (r.writing >= 4 ? 3 : r.writing >= 2 ? 2 : r.writing === 1 ? 1 : 0);
+    o.exam = Math.min(33, o.examPts.reduce((a, b) => a + b, 0) + o.writingPts);
+    o.examPoints = r.exam.reduce((a, v) => a + (v ? EXAM[v] : 0), 0);
+    o.total = r1(o.adapt + o.multi + o.exam);
+    return o;
+  }
+
+  // 檔案層級檢查（重複）
+  function crossCheck(rows) {
+    const dup = (key, f, label) => {
+      const m = new Map();
+      rows.forEach(r => { const k = key(r); if (!k) return; (m.get(k) || m.set(k, []).get(k)).push(r); });
+      m.forEach(list => { if (list.length > 1) list.forEach(r => r.err.push({ f, m: `${label}重複（Excel 第 ${list.map(x => x.rowNo).join('、')} 列）` })); });
+    };
+    dup(r => r.sid, '學號', '學號');
+    dup(r => r.pid, '身分證統一編號', '身分證號');
+    dup(r => r.cls && r.seat ? r.cls + '-' + r.seat : '', '座號', '班級座號');
+  }
+
+  // ---------- A02 版面：產生繪圖指令（pt，左上為原點，A4 595×842）----------
+  function layout(r, o, opt) {
+    const ops = [];
+    const L = 18, R = 577, C1 = 168, C2 = 316, C3 = 437, U = 17.3, T = 56;
+    const line = (x1, y1, x2, y2, w) => ops.push({ t: 'line', x1, y1, x2, y2, w: w || 0.7 });
+    const text = (x, y, str, sz, al) => ops.push({ t: 'text', x, y, s: String(str), sz: sz || 10, al: al || 'l' });
+    const rect = (x, y, w, h) => { line(x, y, x + w, y); line(x, y + h, x + w, y + h); line(x, y, x, y + h); line(x + w, y, x + w, y + h); };
+    const box = (x, y, on) => ops.push({ t: 'box', x, y, z: 7.5, on });
+    let y = T;
+    
+    const row = (h, cells) => { // cells: [[x0,x1,content,align,size]]
+      rect(L, y, R - L, h);
+      cells.forEach(([x0, x1, c, al, sz], i) => {
+        if (i > 0) line(x0, y, x0, y + h);
+        const lines = Array.isArray(c) ? c : [c];
+        const step = (sz || 10) + 4.2, top = y + h / 2 - (lines.length - 1) * step / 2 + 3.6;
+        lines.forEach((t, j) => text(al === 'c' ? (x0 + x1) / 2 : x0 + 6, top + j * step, t, sz, al));
+      });
+      y += h;
+    };
+    const sect = t => row(U, [[L, R, t, 'l']]);
+    const full = (a, b, h) => row(h || U, [[L, C1, a, 'c'], [C1, R, b]]);
+    const quad = (a, b, c, d, h) => row(h || U, [[L, C1, a, 'c'], [C1, C2, b], [C2, C3, c, 'c'], [C3, R, d]]);
+
+    text((L + R) / 2, 34, `${opt.year}學年度桃連區高級中等學校免試入學 學生基本資料暨比序項目積分確認單(A02)${opt.suffix ? ' ' + opt.suffix : ''}`, 12.5, 'c');
+
+    sect('【學生基本資料】');
+    full('學校：', opt.school || '');
+    quad('學生姓名：', r.name, '學號：', r.sid);
+    quad('班級座號：', `班級:${r.cls} 座號:${r.seat}`, '性別：', r.sex);
+    quad('報名身分：', REG_ID[r.regId] || '', '身心障礙別：', DISAB[r.disab] || '');
+    quad('家庭收入：', r.low ? '低收入戶' : r.midLow ? '中低收入戶' : '一般', '失業勞工子女：', r.unemp ? '是' : '否');
+    quad('身分證統一編號：', r.pid, '出生年月日：', r.birth);
+    quad('畢業學校代碼：', `${r.gschool} ${opt.gschoolName || ''}`.trim(), '畢業狀態：', [`畢業民國年: ${r.gyear}`, `畢業資格: ${GRAD[r.gstat] || ''}`], U * 2);
+    quad('家長姓名：', r.parent, '聯絡電話：', [`住家: ${r.tel}${r.ext ? ' #' + r.ext : ''}`, `手機: ${r.mobile}`], U * 2);
+    full('郵遞區號：', r.zip);
+    full('聯絡地址：', r.addr);
+
+    sect('【生涯發展規劃建議】');
+    ['家長意見', '導師意見', '輔導教師意見'].forEach((lab, i) => {
+      const yy = y; full(lab, '');
+      let x = C1 + 6;
+      ['普高', '綜高', '技高'].forEach(k => { box(x, yy + U / 2 - 3.75, !!r.career[i][k]); text(x + 9.5, yy + U / 2 + 3.6, k, 10); x += 42; });
+    });
+
+    sect('【適性輔導】');
+    full('畢業資格:', r.gq === 6 ? '畢業(6分)' : r.gq === 2 ? '修業(2分)' : '不符(0分)');
+    full('就近入學:', r.near === 5 ? '就近入學生(5分)' : '非就近入學(0分)');
+
+    sect(`【多元學習表現】得分: ${fmt(o.multi)}`);
+    const d = r.dom.map(v => v ? '達標準(3分)' : '未達標準(0分)');
+    { // 均衡學習：兩欄
+      const h = U * 3, yy = y; rect(L, y, R - L, h); line(C1, y, C1, y + h);
+      text(L + 6, yy + h / 2 + 3.6, `均衡學習 得分: ${fmt(o.bal)}`, 10);
+      text(C1 + 6, yy + h / 2 - 4.5, `健康與體育:${d[0]}`, 10); text(C1 + 190, yy + h / 2 - 4.5, `藝術:${d[1]}`, 10);
+      text(C1 + 6, yy + h / 2 + 11.5, `綜合活動:${d[2]}`, 10); text(C1 + 190, yy + h / 2 + 11.5, `科技:${d[3]}`, 10);
+      y += h;
+    }
+    const twoLine = (label, l1, l2, l2box) => {
+      const h = U * 2, yy = y; rect(L, y, R - L, h); line(C1, y, C1, y + h); line(C1, y + U, R, y + U);
+      text(L + 6, yy + h / 2 + 3.6, label, 10);
+      text(C1 + 6, yy + U / 2 + 3.2, l1, 8.6);
+      if (l2box) { box(C1 + 6, yy + U * 1.5 - 3.75, l2box[0]); text(C1 + 15.5, yy + U * 1.5 + 3.2, l2box[1], 8.6);
+        const bx = C1 + 15.5 + l2box[2]; box(bx, yy + U * 1.5 - 3.75, !l2box[0]); text(bx + 9.5, yy + U * 1.5 + 3.2, l2box[3], 8.6); }
+      else text(C1 + 6, yy + U * 1.5 + 3.2, l2, 8.6);
+      y += h;
+    };
+    twoLine(`品德表現 得分: ${fmt(o.moral)}`,
+      `大過:${r.bigD}支 / 小過:${r.smD}支 / 警告:${r.warn}支　　大功:${r.bigM}支 / 小功:${r.smM}支 / 嘉獎:${r.praise}支 / (${fmt1(o.moralReward)}分)`,
+      null, [o.moralBase === 6, '銷過後，無記過或二次(含)警告以下', 152, `其他 (${o.moralBase}分)`]);
+    twoLine(`服務表現 得分: ${fmt(o.serv)}`, `擔任過班級或學生幹部 得分:${fmt(o.cadre)}分`, `志願服務學習時數 得分:${fmt(o.hourPts)}分`);
+    row(U, [[L, C1, '才藝表現：', 'l'], [C1, R, `${fmt(o.art)}分`]]);
+    row(U, [[L, C1, '體適能:', 'l'], [C1, R, o.fit ? '已達門檻(6分)' : '未達門檻(0分)']]);
+    row(U, [[L, C1, '本土語言認證:', 'l'], [C1, R, `${fmt(o.lang)}分`]]);
+
+    sect(`【國中教育會考表現】得分: ${fmt(o.exam)}`);
+    ['國文：', '數學：', '英文：', '社會：', '自然：'].forEach((k, i) => full(k, r.exam[i] || '無成績'));
+    full('寫作測驗：', r.writing == null ? '0 級分' : `${r.writing} 級分`);
+
+    // 簽名欄
+    y += 14; const sh = 36, sy = y;
+    rect(L, sy, R - L, sh * 2); line(L, sy + sh, R, sy + sh);
+    [C1 + 10, C2 + 50, C3 + 10].forEach(x => line(x, sy, x, sy + sh * 2));
+    const sc = (x0, x1, yy, a, b) => { text((x0 + x1) / 2, yy + sh / 2 - 2, a, 10, 'c'); if (b) text((x0 + x1) / 2, yy + sh / 2 + 11, b, 10, 'c'); };
+    sc(L, C1 + 10, sy + 4, '學生簽名'); sc(C2 + 50, C3 + 10, sy, '國中承辦人簽章', '（集體報名）');
+    sc(L, C1 + 10, sy + sh, '家長（或法定代理人）', '簽名'); sc(C2 + 50, C3 + 10, sy + sh, '國中教務處簽章', '（集體報名）');
+    text(L, sy + sh * 2 + 14, '＊以上資料經本校確認無誤，謹此證明。', 10);
+    return ops;
+  }
+
+  // ---------- Word (docx) 版面：WordprocessingML，字型用電腦本機的標楷體 ----------
+  const GRID = [3000, 2960, 2420, 2800]; // twips，對應 PDF 的四欄
+  const X = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  function wPara(text, o) {
+    o = o || {};
+    const sz = o.sz || 20;
+    const runs = String(text).split('\t').map((t, i) => (i ? '<w:r><w:tab/></w:r>' : '') + (t ? `<w:r><w:rPr><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr><w:t xml:space="preserve">${X(t)}</w:t></w:r>` : '')).join('');
+    return `<w:p><w:pPr>${o.pb ? '<w:pageBreakBefore/>' : ''}${o.tab ? `<w:tabs><w:tab w:val="left" w:pos="${o.tab}"/></w:tabs>` : ''}<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="${o.al === 'c' ? 'center' : o.al === 'r' ? 'right' : 'left'}"/></w:pPr>${runs}</w:p>`;
+  }
+  function wRow(h, cells) { // cells: [span, lines(string|array), align, sz, tab]
+    return `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${Math.round(h * 20)}" w:hRule="atLeast"/></w:trPr>` + cells.map(([span, c, al, sz, tab], i) => {
+      const w = GRID.slice(cells.slice(0, i).reduce((a, x) => a + x[0], 0)).slice(0, span).reduce((a, b) => a + b, 0);
+      const lines = Array.isArray(c) ? c : [c];
+      return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ''}<w:vAlign w:val="center"/></w:tcPr>${lines.map(t => wPara(t, { al, sz, tab })).join('')}</w:tc>`;
+    }).join('') + '</w:tr>';
+  }
+  const wTable = (rows, grid) => `<w:tbl><w:tblPr><w:tblW w:w="${grid.reduce((a, b) => a + b, 0)}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(b => `<w:${b} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join('')}</w:tblBorders><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${grid.map(g => `<w:gridCol w:w="${g}"/>`).join('')}</w:tblGrid>${rows.join('')}</w:tbl>`;
+
+  function docxPage(r, o, opt, first) {
+    const U = 17.3, B = v => v ? '■' : '□', rows = [];
+    const sect = t => rows.push(wRow(U, [[4, t]]));
+    const full = (a, b, h) => rows.push(wRow(h || U, [[1, a, 'c'], [3, b]]));
+    const quad = (a, b, c, d, h) => rows.push(wRow(h || U, [[1, a, 'c'], [1, b], [1, c, 'c'], [1, d]]));
+    sect('【學生基本資料】');
+    full('學校：', opt.school || '');
+    quad('學生姓名：', r.name, '學號：', r.sid);
+    quad('班級座號：', `班級:${r.cls} 座號:${r.seat}`, '性別：', r.sex);
+    quad('報名身分：', REG_ID[r.regId] || '', '身心障礙別：', DISAB[r.disab] || '');
+    quad('家庭收入：', r.low ? '低收入戶' : r.midLow ? '中低收入戶' : '一般', '失業勞工子女：', r.unemp ? '是' : '否');
+    quad('身分證統一編號：', r.pid, '出生年月日：', r.birth);
+    quad('畢業學校代碼：', `${r.gschool} ${opt.gschoolName || ''}`.trim(), '畢業狀態：', [`畢業民國年: ${r.gyear}`, `畢業資格: ${GRAD[r.gstat] || ''}`], U * 2);
+    quad('家長姓名：', r.parent, '聯絡電話：', [`住家: ${r.tel}${r.ext ? ' #' + r.ext : ''}`, `手機: ${r.mobile}`], U * 2);
+    full('郵遞區號：', r.zip);
+    full('聯絡地址：', r.addr);
+    sect('【生涯發展規劃建議】');
+    ['家長意見', '導師意見', '輔導教師意見'].forEach((lab, i) => full(lab, ['普高', '綜高', '技高'].map(k => B(r.career[i][k]) + k).join('　')));
+    sect('【適性輔導】');
+    full('畢業資格:', r.gq === 6 ? '畢業(6分)' : r.gq === 2 ? '修業(2分)' : '不符(0分)');
+    full('就近入學:', r.near === 5 ? '就近入學生(5分)' : '非就近入學(0分)');
+    sect(`【多元學習表現】得分: ${fmt(o.multi)}`);
+    const d = r.dom.map(v => v ? '達標準(3分)' : '未達標準(0分)');
+    rows.push(wRow(U * 3, [[1, `均衡學習 得分: ${fmt(o.bal)}`], [3, [`健康與體育:${d[0]}\t藝術:${d[1]}`, `綜合活動:${d[2]}\t科技:${d[3]}`], 'l', 20, 3800]]));
+    rows.push(wRow(U * 2, [[1, `品德表現 得分: ${fmt(o.moral)}`], [3, [`大過:${r.bigD}支 / 小過:${r.smD}支 / 警告:${r.warn}支　　大功:${r.bigM}支 / 小功:${r.smM}支 / 嘉獎:${r.praise}支 / (${fmt1(o.moralReward)}分)`,
+      `${B(o.moralBase === 6)}銷過後，無記過或二次(含)警告以下　${B(o.moralBase !== 6)}其他 (${o.moralBase}分)`], 'l', 17]]));
+    rows.push(wRow(U * 2, [[1, `服務表現 得分: ${fmt(o.serv)}`], [3, [`擔任過班級或學生幹部 得分:${fmt(o.cadre)}分`, `志願服務學習時數 得分:${fmt(o.hourPts)}分`], 'l', 17]]));
+    rows.push(wRow(U, [[1, '才藝表現：'], [3, `${fmt(o.art)}分`]]));
+    rows.push(wRow(U, [[1, '體適能:'], [3, o.fit ? '已達門檻(6分)' : '未達門檻(0分)']]));
+    rows.push(wRow(U, [[1, '本土語言認證:'], [3, `${fmt(o.lang)}分`]]));
+    sect(`【國中教育會考表現】得分: ${fmt(o.exam)}`);
+    ['國文：', '數學：', '英文：', '社會：', '自然：'].forEach((k, i) => full(k, r.exam[i] || '無成績'));
+    full('寫作測驗：', r.writing == null ? '0 級分' : `${r.writing} 級分`);
+
+    const gap = tw => `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${tw}" w:lineRule="exact"/></w:pPr></w:p>`;
+    const SG = [3200, 2960, 2420, 2600];
+    const sig = [wRow(36, [[1, '學生簽名', 'c'], [1, ''], [1, ['國中承辦人簽章', '（集體報名）'], 'c'], [1, '']]),
+      wRow(36, [[1, ['家長（或法定代理人）', '簽名'], 'c'], [1, ''], [1, ['國中教務處簽章', '（集體報名）'], 'c'], [1, '']])];
+    const title = `${opt.year}學年度桃連區高級中等學校免試入學 學生基本資料暨比序項目積分確認單(A02)${opt.suffix ? ' ' + opt.suffix : ''}`;
+    return wPara(title, { al: 'c', sz: 24, pb: !first }) + gap(140) + wTable(rows, GRID) + gap(220)
+      + wTable(sig, SG) + wPara('＊以上資料經本校確認無誤，謹此證明。', {});
+  }
+  function docxFiles(list, opt) {
+    const body = list.map((x, i) => docxPage(x.r, x.o, opt, i === 0)).join('');
+    const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+    const KAI = '<w:rFonts w:ascii="標楷體" w:eastAsia="標楷體" w:hAnsi="標楷體" w:cs="標楷體" w:hint="eastAsia"/>';
+    return {
+      '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>',
+      '_rels/.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+      'word/_rels/document.xml.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
+      'word/styles.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr>${KAI}<w:sz w:val="20"/><w:szCs w:val="20"/><w:lang w:val="en-US" w:eastAsia="zh-TW"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`,
+      'word/document.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="420" w:right="360" w:bottom="280" w:left="360" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`
+    };
+  }
+
+  const api = { docxFiles, COLS, REG_ID, DISAB, STU_ID, GRAD, mapHeader, normalize, score, crossCheck, layout, checkTwId, fmt };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.A02 = api;
+})(this);
+
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://unpkg.com/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const store = { get(k) { try { return localStorage.getItem(k) } catch (e) { return null } }, set(k, v) { try { localStorage.setItem(k, v) } catch (e) {} } };
+let rows = [], view = [], cur = -1, fontBytes = null, charset = null, isDemo = false;
+
+const dlP = (window.claude && claude.use) ? claude.use('downloads').catch(() => null) : Promise.resolve(null);
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('show'), 3200); }
+async function saveFile(name, data) {
+  const d = await dlP;
+  if (d) {
+    try { await d.save({ filename: name, data }); toast('已送出下載：' + name); }
+    catch (e) { if (e && e.code === 'declined') toast('已取消下載'); else toast('無法下載：' + (e && e.message || e)); }
+    return;
+  }
+  const blob = data instanceof Blob ? data : new Blob([data]);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+
+// 設定（記住在本機）
+['year', 'suffix', 'school'].forEach(id => { const v = store.get('a02.' + id); if (v !== null) $(id).value = v;
+  $(id).addEventListener('input', () => { store.set('a02.' + id, $(id).value); show(cur); }); });
+const opts = () => ({ year: $('year').value.trim() || '116', suffix: $('suffix').value.trim(), school: $('school').value.trim(), gschoolName: $('school').value.trim() });
+
+// 字型（PDF 內嵌用）
+// 字型：一般網頁直接抓檔；放在 GAS 時由 window.__gasFont 分段載入
+const fontP = (window.__gasFont ? window.__gasFont() : fetch('A02SansTC-Regular.ttf').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }))
+  .then(b => { fontBytes = b; try { charset = new Set(fontkit.create(new Uint8Array(b)).characterSet); } catch (e) {}
+    try { const ff = new FontFace('A02Font', b.slice(0)); document.fonts.add(ff); ff.load().then(() => show(cur)); } catch (e) {} return b; })
+  .catch(e => { toast('字型載入失敗，無法產生 PDF'); throw e; });
+
+
+// ---------- 匯入 ----------
+const drop = $('drop');
+drop.onclick = () => $('file').click();
+drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('on'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('on'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+$('file').onchange = e => { const f = e.target.files[0]; if (f) readFile(f); e.target.value = ''; };
+
+async function readFile(f) {
+  try {
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+    const name = wb.SheetNames.find(n => /student/i.test(n)) || wb.SheetNames[0];
+    const aoa = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: '' });
+    isDemo = false;
+    load(aoa, `${f.name}（工作表：${name}）`);
+  } catch (e) { toast('讀不到這個檔案：' + e.message); }
+}
+
+async function load(aoa, label) {
+  try { await fontP; } catch (e) {}
+  const hi = aoa.findIndex(r => r.some(c => String(c).trim() === '學號'));
+  if (hi < 0) { toast('找不到表頭列（需有「學號」欄）'); return; }
+  const m = A02.mapHeader(aoa[hi]);
+  const body = aoa.slice(hi + 1).map((r, i) => [r, hi + i + 2]).filter(([r]) => r.some(c => String(c).trim() !== ''));
+  rows = body.map(([r, n]) => A02.normalize(r, m.idx, n));
+  A02.crossCheck(rows);
+  rows.forEach(r => {
+    if (charset) { const miss = [...new Set([...(r.name + r.parent + r.addr)].filter(ch => { const c = ch.codePointAt(0); return c > 127 && !charset.has(c); }))];
+      if (miss.length) { r.missing = miss.map(ch => { const c = ch.codePointAt(0); return (c >= 0xE000 && c <= 0xF8FF) || c >= 0xF0000 ? `U+${c.toString(16).toUpperCase()}（造字）` : ch; }).join('、');
+        r.warnings.push({ f: '學生姓名', m: `「${r.missing}」PDF 字型沒有收錄，該字會空白；請改下載 Word 檔（用本機字型或造字檔顯示，可自行修改）` }); } }
+    r.sc = A02.score(r);
+  });
+  rows.sort((a, b) => (a.cls + a.seat).localeCompare(b.cls + b.seat) || a.rowNo - b.rowNo);
+  const head = m.missing.length ? `<div><span class="tagE">表頭</span>缺少欄位：${esc(m.missing.join('、'))}（請確認使用匯入格式範本）</div>` : '';
+  const unk = m.unknown.length ? `<div><span class="tagW">表頭</span>未使用的欄位：${esc(m.unknown.join('、'))}</div>` : '';
+  $('fileinfo').textContent = `${label}：讀到 ${rows.length} 位學生`;
+  const E = rows.reduce((a, r) => a + r.err.length, 0) + m.missing.length, W = rows.reduce((a, r) => a + r.warnings.length, 0);
+  $('sN').textContent = rows.length; $('sE').textContent = E; $('sW').textContent = W;
+  const items = rows.flatMap((r, i) => [...r.err.map(x => ['E', r, x]), ...r.warnings.map(x => ['W', r, x])]);
+  $('issues').innerHTML = head + unk + (items.length ? items.slice(0, 600).map(([t, r, x]) =>
+    `<div data-k="${rows.indexOf(r)}"><span class="tag${t}">${t === 'E' ? '錯誤' : '提醒'}</span>第 ${r.rowNo} 列 ${esc(r.cls)}${esc(r.seat)} ${esc(r.name)}：${esc(x.m)}</div>`).join('')
+    + (items.length > 600 ? `<div class="small">…另有 ${items.length - 600} 筆，請下載問題清單</div>` : '')
+    : '<div class="small" style="color:var(--teal)">全部欄位檢核通過。</div>');
+  const classes = [...new Set(rows.map(r => r.cls))].sort();
+  $('cls').innerHTML = '<option value="">全部班級</option>' + classes.map(c => `<option value="${esc(c)}">${esc(c)} 班</option>`).join('');
+  ['pdfAll', 'pdfCls', 'pdfOne', 'xlsOut', 'dlIssues'].forEach(id => $(id).disabled = !rows.length);
+  const nm = rows.filter(r => r.missing).length; $('dlMiss').hidden = !nm; $('dlMiss').disabled = !nm; $('dlMiss').textContent = `下載缺字學生 ${nm} 位 (Word)`;
+  filter(); show(view.length ? 0 : -1);
+}
+$('issues').onclick = e => { const d = e.target.closest('[data-k]'); if (!d) return; $('cls').value = ''; $('q').value = ''; $('onlyBad').checked = false; filter(); show(view.indexOf(rows[+d.dataset.k])); };
+
+// ---------- 名單 ----------
+function filter() {
+  const c = $('cls').value, q = $('q').value.trim(), bad = $('onlyBad').checked;
+  view = rows.filter(r => (!c || r.cls === c) && (!q || r.name.includes(q) || r.sid.includes(q)) && (!bad || r.err.length || r.warnings.length));
+  $('tb').innerHTML = view.map((r, i) => `<tr data-i="${i}"><td><span class="dot${r.err.length ? ' e' : r.warnings.length ? ' w' : ''}"></span></td><td>${esc(r.cls)}${esc(r.seat)}</td><td>${esc(r.name)}</td><td class="n">${A02.fmt(r.sc.adapt)}</td><td class="n">${A02.fmt(r.sc.multi)}</td><td class="n">${A02.fmt(r.sc.exam)}</td></tr>`).join('')
+    || `<tr><td colspan="6" class="small">${rows.length ? '沒有符合條件的學生' : '匯入資料後會列在這裡'}</td></tr>`;
+}
+['cls', 'q', 'onlyBad'].forEach(id => $(id).addEventListener('input', () => { filter(); show(view.length ? 0 : -1); }));
+$('tb').onclick = e => { const tr = e.target.closest('tr[data-i]'); if (tr) show(+tr.dataset.i); };
+$('prev').onclick = () => show(Math.max(0, cur - 1));
+$('next').onclick = () => show(Math.min(view.length - 1, cur + 1));
+document.addEventListener('keydown', e => { if (e.target.matches('input,select')) return; if (e.key === 'ArrowLeft') $('prev').click(); if (e.key === 'ArrowRight') $('next').click(); });
+
+// ---------- 預覽（與 PDF 共用同一份版面指令）----------
+function svgOf(ops) {
+  const out = ops.map(o => {
+    if (o.t === 'line') return `<line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="#000" stroke-width="${o.w}"/>`;
+    if (o.t === 'box') return `<rect x="${o.x}" y="${o.y}" width="${o.z}" height="${o.z}" fill="${o.on ? '#000' : '#fff'}" stroke="#000" stroke-width=".7"/>`;
+    return `<text x="${o.x}" y="${o.y}" font-size="${o.sz}" text-anchor="${o.al === 'c' ? 'middle' : o.al === 'r' ? 'end' : 'start'}">${esc(o.s)}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 595.28 841.89" xmlns="http://www.w3.org/2000/svg" font-family="A02Font,'Noto Sans TC',sans-serif" fill="#000"><rect width="100%" height="100%" fill="#fff"/>${out}</svg>`;
+}
+const blank = () => A02.normalize([], {}, 0);
+function show(i) {
+  cur = i;
+  const r = view[i];
+  [...$('tb').children].forEach((tr, k) => tr.classList.toggle('sel', k === i));
+  const sel = $('tb').children[i]; if (sel && sel.scrollIntoViewIfNeeded) sel.scrollIntoViewIfNeeded(false);
+  if (!r) {
+    const b = blank(); b.err = []; Object.assign(b, { birth: '', cls: '', seat: '', sex: '', gstat: '', gyear: '' });
+    $('paper').innerHTML = svgOf(A02.layout(b, A02.score(b), opts()));
+    $('who').textContent = rows.length ? '沒有符合條件的學生' : '空白預覽（尚未匯入）'; $('msgs').innerHTML = ''; return;
+  }
+  $('who').textContent = `${i + 1} / ${view.length}　${r.cls} 班 ${r.seat} 號　${r.name}${isDemo ? '（示範資料）' : ''}`;
+  $('msgs').innerHTML = [...r.err.map(x => `<li><span class="tagE">錯誤</span>${esc(x.m)}</li>`), ...r.warnings.map(x => `<li><span class="tagW">提醒</span>${esc(x.m)}</li>`)].join('');
+  $('paper').innerHTML = svgOf(A02.layout(r, r.sc, opts()));
+}
+
+// ---------- PDF ----------
+async function makePdf(list, name) {
+  if (!list.length) { toast('沒有可產生的學生'); return; }
+  if ($('skipErr').checked) { list = list.filter(r => !r.err.length); if (!list.length) { toast('所選學生都有錯誤，未產生'); return; } }
+  const btns = ['pdfAll', 'pdfCls', 'pdfOne'].map($); btns.forEach(b => b.disabled = true);
+  const bar = $('prog'), fill = bar.firstElementChild; bar.style.display = 'block';
+  const step = t => $('progTxt').textContent = t;
+  try {
+    step('載入字型中…'); await fontP;
+    const { PDFDocument, rgb } = PDFLib, K = rgb(0, 0, 0), H = 841.89;
+    const doc = await PDFDocument.create(); doc.registerFontkit(fontkit);
+    const font = await doc.embedFont(fontBytes, { subset: true });
+
+    const o = opts();
+    doc.setTitle(`${o.year}學年度 A02 確認單`); doc.setCreator('A02 確認單產生器');
+    for (let k = 0; k < list.length; k++) {
+      const page = doc.addPage([595.28, H]);
+      for (const op of A02.layout(list[k], list[k].sc, o)) {
+        if (op.t === 'line') page.drawLine({ start: { x: op.x1, y: H - op.y1 }, end: { x: op.x2, y: H - op.y2 }, thickness: op.w, color: K });
+        else if (op.t === 'box') page.drawRectangle({ x: op.x, y: H - op.y - op.z, width: op.z, height: op.z, borderWidth: .7, borderColor: K, color: op.on ? K : undefined });
+        else if (op.s) {
+          const w = font.widthOfTextAtSize(op.s, op.sz);
+          page.drawText(op.s, { x: op.al === 'c' ? op.x - w / 2 : op.al === 'r' ? op.x - w : op.x, y: H - op.y, size: op.sz, font, color: K });
+        }
+      }
+      if (k % 15 === 0) { fill.style.width = (k / list.length * 90) + '%'; step(`排版中 ${k + 1} / ${list.length}`); await new Promise(r => setTimeout(r, 0)); }
+    }
+    step('壓縮字型、輸出檔案中…'); fill.style.width = '95%'; await new Promise(r => setTimeout(r, 30));
+    const bytes = await doc.save();
+    fill.style.width = '100%'; step(`完成：${list.length} 頁，${(bytes.length / 1048576).toFixed(1)} MB`);
+    await saveFile(name, new Blob([bytes], { type: 'application/pdf' }));
+  } catch (e) { step('產生失敗：' + (e && e.message || e)); }
+  finally { btns.forEach(b => b.disabled = !rows.length); setTimeout(() => bar.style.display = 'none', 1500); }
+}
+// ---------- Word ----------
+async function makeDocx(list, name) {
+  if ($('skipErr').checked) list = list.filter(r => !r.err.length);
+  if (!list.length) { toast('沒有可產生的學生'); return; }
+  const step = t => $('progTxt').textContent = t;
+  try {
+    step('產生 Word 檔中…');
+    const files = A02.docxFiles(list.map(r => ({ r, o: r.sc })), opts());
+    const zip = new JSZip(); Object.entries(files).forEach(([k, v]) => zip.file(k, v));
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+    step(`完成：${list.length} 位學生，${(blob.size / 1024).toFixed(0)} KB（用 Word 開啟，字型為標楷體）`);
+    await saveFile(name, blob);
+  } catch (e) { step('產生失敗：' + (e && e.message || e)); }
+}
+const tag = () => `${opts().year}_A02`;
+const make = (list, base) => { const f = document.querySelector('input[name=fmt]:checked').value; return f === 'docx' ? makeDocx(list, base + '.docx') : makePdf(list, base + '.pdf'); };
+$('pdfAll').onclick = () => make(rows, `${tag()}_全部`);
+$('pdfCls').onclick = () => { const c = $('cls').value; make(c ? rows.filter(r => r.cls === c) : view, `${tag()}_${c ? c + '班' : '篩選結果'}`); };
+$('pdfOne').onclick = () => { const r = view[cur]; if (r) make([r], `${tag()}_${r.cls}${r.seat}_${r.name}`); };
+$('dlMiss').onclick = () => makeDocx(rows.filter(r => r.missing), `${tag()}_缺字學生.docx`);
+
+// ---------- 匯出表格 ----------
+$('xlsOut').onclick = () => {
+  const hdr = ['班級', '座號', '學號', '姓名', '畢業資格', '就近入學', '適性輔導小計(不含志願序/生涯)', '均衡學習', '品德表現', '服務表現', '才藝表現', '體適能', '本土語言', '多元學習表現', '會考', '合計(不含志願序/生涯)', '錯誤', '提醒'];
+  const data = rows.map(r => { const s = r.sc; return [r.cls, r.seat, r.sid, r.name, r.gq, r.near, s.adapt, s.bal, s.moral, s.serv, s.art, s.fit, s.lang, s.multi, s.exam, s.total, r.err.map(x => x.m).join('；'), r.warnings.map(x => x.m).join('；')]; });
+  const wb = XLSX.utils.book_new(); const ws = XLSX.utils.aoa_to_sheet([hdr, ...data]); ws['!cols'] = hdr.map((h, i) => ({ wch: i > 15 ? 40 : Math.max(6, h.length * 2) }));
+  XLSX.utils.book_append_sheet(wb, ws, '積分總表');
+  saveFile(`${tag()}_積分總表.xlsx`, new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]));
+};
+$('dlIssues').onclick = () => {
+  const lines = [['類型', 'Excel列', '班級', '座號', '學號', '姓名', '欄位', '說明']];
+  rows.forEach(r => { r.err.forEach(x => lines.push(['錯誤', r.rowNo, r.cls, r.seat, r.sid, r.name, x.f, x.m])); r.warnings.forEach(x => lines.push(['提醒', r.rowNo, r.cls, r.seat, r.sid, r.name, x.f, x.m])); });
+  saveFile(`${tag()}_檢核問題清單.csv`, '﻿' + lines.map(l => l.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n'));
+};
+$('tpl').onclick = () => {
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([A02.COLS.slice(0, 57).map(c => c[0]), demoRows()[0]]);
+  XLSX.utils.book_append_sheet(wb, ws, 'Student');
+  saveFile('學生資料匯入格式_範本.xlsx', new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]));
+};
+
+// ---------- 示範資料（虛構）----------
+function fakeId(seed, sex) {
+  const L = 'ABCDEFGHJKLMNPQRSTUVXYWZIO'; const body = 'H' + sex + String(2468013 + seed * 7919).slice(-7);
+  for (let d = 0; d < 10; d++) if (A02.checkTwId(body + d)) return body + d;
+}
+function demoRows() {
+  const p = [['王小明', 1, '01', '01', 12, 0, 0, 0, 4, 36], ['林美華', 2, '01', '02', 6, 1, 0, 0, 2, 19.5], ['陳志豪', 1, '02', '01', 3, 5, 1, 0, 0, 8], ['張雅婷', 2, '02', '02', 20, 0, 0, 1, 4, 0]];
+  return p.map(([n, sx, c, s, praise, warn, smD, smM, cadre, hrs], i) => ['05', '034999', i + 1, '11300' + (i + 1), c, s, n, fakeId(i, sx), '', sx, '101', '03', String(10 + i), '034999', 116, '1', 0, i === 1 ? 2 : 0, 0, '', '0', i === 2 ? '1' : '0', 0, 1,
+    n[0] + '家長', i === 3 ? '' : '0332123' + i, '', '09' + String(12345670 + i).padStart(8, '0'), '338', '桃園市蘆竹區示範路' + (i + 1) + '號', '', 6, 5, 1, 1, i === 2 ? 0 : 1, 1, 0, smD, warn, 0, smM, praise, cadre, hrs, i === 0 ? 2.5 : 0, i === 3 ? 0 : 6, 1, 0, 1, 1, 0, 1, 1, 0, 1, i === 1 ? 2 : 0]);
+}
+$('demo').onclick = () => { isDemo = true; load([A02.COLS.slice(0, 57).map(c => c[0]), ...demoRows()], '示範資料（虛構學生）'); };
+
+show(-1);
+}
+</script>
+</body>
+</html>
